@@ -1,43 +1,66 @@
-# vue-expense-recorder
+# Vue Expense Tracker
 
-Vue 3 application designed to simplify expense management.
+A modern, offline-first expense tracking application built with Vue.js.
 
-# expense-tracker
+## Description
 
-This template should help get you started developing with Vue 3 in Vite.
+This application provides a seamless and intuitive interface for managing your daily expenses. It's designed to work both online and offline, ensuring you can track your spending anytime, anywhere. With features like real-time data synchronization, interactive maps, and a clean, responsive UI, managing your finances has never been easier.
 
-## Recommended IDE Setup
+## Key Features
 
-[VSCode](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+- **Offline-First:** Powered by PouchDB and IndexedDB, the app works seamlessly without an internet connection.
+- **Real-Time Sync:** When online, your data is automatically synced with Firebase.
+- **Interactive Map:** Visualize your expenses on an interactive map using OpenLayers.
+- **Modern UI:** A clean and responsive user interface built with Vuetify.
+- **State Management:** Centralized state management with Pinia for a predictable and maintainable codebase.
+- **Fast Development:** Built with Vite for a fast and modern development experience.
 
-## Type Support for `.vue` Imports in TS
+## Tech Stack
 
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
+- **Frontend:** Vue 3, Vite, Vuetify
+- **State Management:** Pinia
+- **Database:** Firebase (for online sync), PouchDB/IndexedDB (for offline storage)
+- **Maps:** OpenLayers
+- **Linting & Formatting:** ESLint, Prettier
 
-## Customize configuration
+## Getting Started
 
-See [Vite Configuration Reference](https://vitejs.dev/config/).
+### Prerequisites
 
-## Project Setup
+- Node.js (v18 or higher)
+- npm
 
-```sh
-npm install
-```
+### Installation
 
-### Compile and Hot-Reload for Development
+1. Clone the repository:
+   ```sh
+   git clone https://github.com/your-username/vue-expense-tracker.git
+   ```
+2. Navigate to the project directory:
+   ```sh
+   cd vue-expense-tracker
+   ```
+3. Install the dependencies:
+   ```sh
+   npm install
+   ```
+
+### Running the Application
+
+To start the development server, run:
 
 ```sh
 npm run dev
 ```
 
-### Type-Check, Compile and Minify for Production
+The application will be available at `http://localhost:5173`.
+
+### Building for Production
+
+To create a production-ready build, run:
 
 ```sh
 npm run build
 ```
 
-### Lint with [ESLint](https://eslint.org/)
-
-```sh
-npm run lint
-```
+The output will be in the `dist` directory.
