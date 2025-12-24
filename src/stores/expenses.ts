@@ -1,116 +1,116 @@
-import { computed, onMounted, reactive } from 'vue'
+import { computed, reactive } from 'vue'
 import { defineStore } from 'pinia'
-import { INDEXEDDB_ERROR_TYPES, useindexedDB } from '@/composables/useIndexedDB'
-import type { Expense } from '@/components/ExpenseFormNew.vue'
-import { IndexedDBError } from '@/errors/IndexedDBError'
-
-const EXPENSE_STORE_NAME = 'expenses'
-const NUMBER_OF_EXPENSES = 200
+import { db } from '@/db/dexie'
+import { ExpenseSchema, type Expense, CategorySchema } from '@/schemas/expense'
+import { ok, err, type Result } from '@/utils/result'
+import { createValidationError, createDatabaseError, type AppError } from '@/errors/AppErrors'
 
 interface ExpenseState {
   loading: boolean
-  error: IndexedDBError | null
+  error: AppError | null
   expenses: Expense[]
-  cursor: string
 }
 
-const storeImplementation = () => {
-  // define the state
+export const useExpensesStore = defineStore('expenses', () => {
   const state = reactive<ExpenseState>({
     loading: false,
     error: null,
-    expenses: [],
-    cursor: ''
+    expenses: []
   })
 
-  // getters for state properties
-  const getExpenses = computed(() => state.expenses)
+  // Getters
+  const expenses = computed(() => state.expenses)
   const isLoading = computed(() => state.loading)
-  const error = computed(() => state.error)
+  const lastError = computed(() => state.error)
 
-  // actions
-  async function createExpense(expense: Expense) {
+  // Helper to map invalid data to fallback
+  const sanitizeExpense = (data: unknown): Expense => {
+    const result = ExpenseSchema.safeParse(data)
+    if (result.success) {
+      return result.data
+    }
+
+    // Attempt to recover if it's just a category/currency issue
+    if (typeof data === 'object' && data !== null) {
+      const partial = data as Record<string, unknown>
+      return {
+        ...partial,
+        // Fallback category if invalid
+        category: CategorySchema.safeParse(partial.category).success ? partial.category : 'Other',
+        // Ensure required fields exist or provide defaults for migration
+        id: (typeof partial.id === 'string' ? partial.id : '') || crypto.randomUUID(),
+        userId: (typeof partial.userId === 'string' ? partial.userId : '') || 'system',
+        description:
+          (typeof partial.description === 'string' ? partial.description : '') || 'Legacy Expense',
+        amount: typeof partial.amount === 'number' ? partial.amount : 0,
+        currency:
+          typeof partial.currency === 'string' && partial.currency.length === 3
+            ? partial.currency.toUpperCase()
+            : 'USD',
+        date: (typeof partial.date === 'string' ? partial.date : '') || new Date().toISOString(),
+        createdAt:
+          (typeof partial.createdAt === 'string' ? partial.createdAt : '') ||
+          new Date().toISOString(),
+        updatedAt:
+          (typeof partial.updatedAt === 'string' ? partial.updatedAt : '') ||
+          new Date().toISOString()
+      } as Expense
+    }
+
+    throw new Error('Unrecoverable expense data')
+  }
+
+  // Actions
+  async function fetchExpenses(): Promise<Result<Expense[], AppError>> {
     state.loading = true
-    const { addItemsToStore } = await useindexedDB()
-
-    if (!addItemsToStore) {
-      state.error = new IndexedDBError(
-        INDEXEDDB_ERROR_TYPES.ITEM_ADDITION_FAILED,
-        'addItemsToStore is not defined'
-      )
-      state.loading = false
-      return null
-    }
-
+    state.error = null
     try {
-      const createdExpenses = await addItemsToStore(EXPENSE_STORE_NAME, expense)
-      if (createdExpenses?.length) state.expenses.push(...createdExpenses)
-      return createdExpenses
-    } catch (error: any) {
-      state.error =
-        error instanceof IndexedDBError
-          ? error
-          : new IndexedDBError(INDEXEDDB_ERROR_TYPES.ITEM_ADDITION_FAILED, error.message) // Handle unexpected errors
-      throw error // Re-throw for potential UI handling
+      const data = await db.expenses.orderBy('date').reverse().toArray()
+      state.expenses = data.map(sanitizeExpense)
+      return ok(state.expenses)
+    } catch (e) {
+      const error = createDatabaseError('Failed to fetch expenses', 'read', e)
+      state.error = error
+      return err(error)
     } finally {
       state.loading = false
     }
   }
 
-  async function readExpenses() {
-    state.loading = true // Set loading state before operation
-    const { getAllItemsFromStoreWithCursor } = await useindexedDB()
+  async function createExpense(expenseData: unknown): Promise<Result<Expense, AppError>> {
+    state.loading = true
+    state.error = null
 
-    if (!getAllItemsFromStoreWithCursor) {
-      state.error = new IndexedDBError(
-        INDEXEDDB_ERROR_TYPES.ITEM_ADDITION_FAILED,
-        'getAllItemsFromStoreWithCursor is not defined'
+    const validation = ExpenseSchema.safeParse(expenseData)
+    if (!validation.success) {
+      const error = createValidationError(
+        'Validation failed: ' + validation.error.issues[0].message,
+        validation.error.issues[0].path.join('.')
       )
+      state.error = error
       state.loading = false
-      return
+      return err(error)
     }
 
+    const expense = validation.data
     try {
-      const retrievedExpenses = await getAllItemsFromStoreWithCursor(
-        EXPENSE_STORE_NAME,
-        NUMBER_OF_EXPENSES
-      )
-
-      if (retrievedExpenses?.length) {
-        const lastItemIndex = (retrievedExpenses?.length ?? 0) - 1
-        state.cursor = retrievedExpenses?.[lastItemIndex]?._id || state.cursor
-        // state.expenses.splice(0, state.expenses.length, ...retrievedExpenses) // Efficient update
-        state.expenses.length = 0
-        state.expenses.push(...retrievedExpenses)
-      }
-
-      return retrievedExpenses
-    } catch (error: any) {
-      state.error =
-        error instanceof IndexedDBError
-          ? error
-          : new IndexedDBError(INDEXEDDB_ERROR_TYPES.ITEM_RETRIEVAL_FAILED, error.message) // Handle unexpected errors
-      throw error // Re-throw for potential UI handling
+      await db.expenses.add(expense)
+      state.expenses.unshift(expense)
+      return ok(expense)
+    } catch (e) {
+      const error = createDatabaseError('Failed to save expense', 'write', e)
+      state.error = error
+      return err(error)
     } finally {
-      state.loading = false // Clear loading state on success
+      state.loading = false
     }
   }
 
-  // hydrate the store on initiatilization
-  onMounted(async () => {
-    try {
-      await readExpenses()
-    } catch (error: any) {
-      state.error =
-        error instanceof IndexedDBError
-          ? error
-          : new IndexedDBError(INDEXEDDB_ERROR_TYPES.ITEM_RETRIEVAL_FAILED, error.message) // Handle unexpected errors
-    }
-  })
-
-  // readExpenses()
-
-  return { getExpenses, createExpense, readExpenses, isLoading, error }
-}
-
-export const useExpensesStore = defineStore('expenses', storeImplementation)
+  return {
+    expenses,
+    isLoading,
+    lastError,
+    fetchExpenses,
+    createExpense
+  }
+})

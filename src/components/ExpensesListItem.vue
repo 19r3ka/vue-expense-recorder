@@ -1,66 +1,113 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import { categoryDetails } from '@/data/categories'
+import { categoryDetails, Category } from '@/data/categories'
 import { toCamelCase } from '@/utils/stringUtils'
+import { formatCurrency, formatDateTime } from '@/utils/formatters'
+import type { Expense } from '@/schemas/expense'
+import type { Component } from 'vue'
+import {
+  Shirt,
+  Film,
+  Utensils,
+  Gift,
+  Activity,
+  Home,
+  Building2,
+  User,
+  Bus,
+  Zap,
+  Receipt,
+  MapPin
+} from 'lucide-vue-next'
+import { Card } from '@/components/ui/card'
 
-import { useDateTime } from '@/composables/useDateTimeFunctions'
+const props = defineProps<{
+  expense: Expense
+}>()
 
-import type { Category } from '@/data/categories'
-import type { Expense } from './ExpenseFormNew.vue'
+const { t } = useI18n()
 
-const DEFAULT_CATEGORY_COLOR = 'green'
-const DEFAULT_CATEGORY_ICON = 'mdi-receipt'
-const props = defineProps<Expense>()
+const iconMap: Record<string, Component> = {
+  Clothing: Shirt,
+  Entertainment: Film,
+  Food: Utensils,
+  GiftDonation: Gift,
+  HealthPersonalCare: Activity,
+  HouseholdSupply: Home,
+  Housing: Building2,
+  Personal: User,
+  Transportation: Bus,
+  Utilities: Zap,
+  Other: Receipt
+}
 
-const { formatTime } = useDateTime()
-const { t, n } = useI18n()
+const colorMap: Record<string, string> = {
+  blue: 'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400',
+  teal: 'bg-teal-100 text-teal-600 dark:bg-teal-900/30 dark:text-teal-400',
+  green: 'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400',
+  lime: 'bg-lime-100 text-lime-600 dark:bg-lime-900/30 dark:text-lime-400',
+  'light-blue': 'bg-sky-100 text-sky-600 dark:bg-sky-900/30 dark:text-sky-400',
+  brown: 'bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-400',
+  'blue-grey': 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
+  purple: 'bg-purple-100 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400',
+  amber: 'bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400',
+  'deep-orange': 'bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400'
+}
 
-// TODO: move these functions to categoryUtils.js
-const getCategoryColor = (category: Category) =>
-  categoryDetails[category]?.color || DEFAULT_CATEGORY_COLOR
-const getCategoryIcon = (category: Category) =>
-  categoryDetails[category]?.icon || DEFAULT_CATEGORY_ICON
-
-const color = computed(() => getCategoryColor(props.category as Category))
-const icon = computed(() => getCategoryIcon(props.category as Category))
-const categoryTranslationPath = computed(() => `categories.${toCamelCase(props.category)}`)
+const categoryInfo = computed(() => {
+  const cat = props.expense.category as Category
+  const details = categoryDetails[cat]
+  return {
+    icon: iconMap[cat] || Receipt,
+    colorClass: colorMap[details?.color] || colorMap['green'],
+    label: t(`categories.${toCamelCase(cat)}`)
+  }
+})
 </script>
+
 <template>
-  <v-container>
-    <v-row>
-      <v-col class="d-flex flex-shrink-1 flex-grow-0 justify-center align-center pr-0">
-        <v-icon :icon="icon" :class="`text-${color}-darken-2`"></v-icon>
-      </v-col>
-      <v-col class="flex-grow-1 flex-shrink-0">
-        <v-row no-gutters class="justify-space-between">
-          <v-col class="flex-grow-1 m-0 p-0">
-            <p class="text-truncate text-h6 text-capitalize">
-              {{ props.description }}
-            </p>
-          </v-col>
+  <Card
+    class="overflow-hidden border-none shadow-sm hover:shadow-md transition-shadow bg-white dark:bg-slate-900"
+  >
+    <div class="flex items-center p-4 gap-4">
+      <div
+        :class="[
+          'h-12 w-12 rounded-2xl flex items-center justify-center shrink-0',
+          categoryInfo.colorClass
+        ]"
+      >
+        <component :is="categoryInfo.icon" class="h-6 w-6" />
+      </div>
 
-          <v-col class="m-0 p-0 d-flex align-center justify-end">
-            <p class="font-weight-medium text-red-darken-1 text-right">
-              -{{ n(props.amount) }} {{ props.currency }}
-            </p>
-          </v-col>
-        </v-row>
-        <v-row no-gutters class="justify-space-between">
-          <v-col class="m-0 p-0">
-            <p class="text-caption" :class="`text-${color}-darken-2`">
-              {{ t(categoryTranslationPath) }}
-            </p>
-          </v-col>
+      <div class="flex-grow min-w-0">
+        <div class="flex items-center justify-between gap-2">
+          <h4 class="font-semibold text-slate-900 dark:text-slate-50 truncate">
+            {{ expense.description }}
+          </h4>
+          <span class="font-bold text-slate-900 dark:text-slate-50 whitespace-nowrap">
+            {{ formatCurrency(expense.amount, expense.currency) }}
+          </span>
+        </div>
 
-          <v-col class="m-0 p-0">
-            <p class="text-caption text-grey-darken-1 text-right">
-              {{ formatTime(props.datetime) }}
-            </p>
-          </v-col>
-        </v-row>
-      </v-col>
-    </v-row>
-  </v-container>
+        <div class="flex items-center justify-between mt-1">
+          <div class="flex flex-col gap-0.5">
+            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
+              {{ categoryInfo.label }}
+            </span>
+            <span
+              v-if="expense.location?.label"
+              class="text-[10px] text-slate-400 flex items-center gap-1"
+            >
+              <MapPin class="h-2.5 w-2.5 shrink-0" />
+              <span class="truncate max-w-[150px]">{{ expense.location.label }}</span>
+            </span>
+          </div>
+          <span class="text-xs text-slate-400 dark:text-slate-500 self-start mt-1">
+            {{ formatDateTime(expense.date).split(',')[1]?.trim() || formatDateTime(expense.date) }}
+          </span>
+        </div>
+      </div>
+    </div>
+  </Card>
 </template>
