@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ExpenseSchema } from '@/schemas/expense'
+import { ExpenseSchema } from '@/schemas/expense.schema'
 
 describe('ExpenseSchema', () => {
   it('validates a correct expense', () => {
@@ -69,5 +69,38 @@ describe('ExpenseSchema', () => {
     }
     const result = ExpenseSchema.safeParse(invalidExpense)
     expect(result.success).toBe(false)
+  })
+  it('allows items with zero quantity', () => {
+    const expenseData = {
+      id: crypto.randomUUID(),
+      userId: 'u1',
+      description: 'Test',
+      amount: 0,
+      currency: 'USD',
+      category: 'Food',
+      date: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      items: [{ id: crypto.randomUUID(), name: 'Free Item', quantity: 0, unitPrice: 10, total: 0 }]
+    }
+    const result = ExpenseSchema.safeParse(expenseData)
+    expect(result.success).toBe(true)
+  })
+
+  it('allows empty items array', () => {
+    const expenseData = {
+      id: crypto.randomUUID(),
+      userId: 'u1',
+      description: 'Test',
+      amount: 100, // Manual amount allowed if items empty
+      currency: 'USD',
+      category: 'Food',
+      date: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      items: []
+    }
+    const result = ExpenseSchema.safeParse(expenseData)
+    expect(result.success).toBe(true)
   })
 })

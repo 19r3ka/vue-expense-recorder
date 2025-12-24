@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+// Define a type-safe way to access the new iso.datetime() function if it's not in the standard types
+const zodIso = (z as unknown as { iso: { datetime: () => z.ZodType<string> } }).iso
+
 export const CategorySchema = z.enum([
   'Clothing',
   'Entertainment',
@@ -32,7 +35,7 @@ export type Location = z.infer<typeof LocationSchema>
 
 export const ExpenseItemSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.uuid(),
     name: z.string().min(1, 'Item name is required'),
     quantity: z.number().min(0),
     unitPrice: z.number().min(0),
@@ -53,17 +56,17 @@ export type ExpenseItem = z.infer<typeof ExpenseItemSchema>
 
 export const ExpenseSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.uuid(),
     userId: z.string().min(1),
     description: z.string().min(1, 'Description is required'),
     amount: z.number().min(0),
     currency: CurrencyCodeSchema,
     category: CategorySchema,
-    date: z.string().datetime(), // ISO 8601
+    date: zodIso.datetime(), // ISO 8601
     items: z.array(ExpenseItemSchema).optional(),
     location: LocationSchema.optional(),
-    createdAt: z.string().datetime(),
-    updatedAt: z.string().datetime()
+    createdAt: zodIso.datetime(),
+    updatedAt: zodIso.datetime()
   })
   .refine(
     (data) => {

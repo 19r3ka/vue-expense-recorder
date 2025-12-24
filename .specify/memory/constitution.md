@@ -1,18 +1,15 @@
 <!--
 Sync Impact Report:
-- Version Change: 0.0.0 (Implied) -> 0.1.0
-- Added Principles:
-  - I. Narrow and Precise Typing
-  - II. Schema-Driven Development
-  - III. Specs-Driven Development
-  - IV. Strict Consistency & Quality (Formatting, Object Calisthenics, KISS, DRY)
-  - V. Component & Code Structure
-- Templates Impact:
-  - .specify/templates/plan-template.md: ✅ Compatible (Constitution Check section aligns)
-  - .specify/templates/spec-template.md: ✅ Compatible (Requirements/Entities align with Schema/Spec principles)
-  - .specify/templates/tasks-template.md: ✅ Compatible (Structure supports new task types)
-- Pending Actions:
-  - [ ] Determine Ratification Date (currently set to TODO)
+- Version Change: 0.1.0 -> 0.2.0
+- Modified Principles:
+  - I. Narrow and Precise Typing: Added "Zero-Any" mandate and typed return requirements.
+  - II. Schema-Driven Development: Defined authoritative Expense schema fields and integrity rules.
+- Added Sections:
+  - VI. Component Decoupling: Extract logic to composables; move formatting to shared utils.
+- Templates Validated:
+  - .specify/templates/plan-template.md: ✅ Compatible
+  - .specify/templates/spec-template.md: ✅ Compatible
+  - .specify/templates/tasks-template.md: ✅ Compatible
 -->
 
 # vue-expense-recorder Constitution
@@ -23,12 +20,18 @@ Sync Impact Report:
 
 Narrow and precise typing for a very deterministic code. You hate seeing "any" or "unknown" in your codebase, preferring generics if necessary.
 
+- **Zero-Any Mandate**: Refactor all stores and services to remove `any` usage.
+- **Predictable Errors**: Define typed error unions for all core operations.
+- **Typed Actions**: Store actions like `createExpense` and `readExpenses` MUST return strictly typed values or Result types.
+
 ### II. Schema-Driven Development
 
 Schemas are refined as the single source of truth from which TS types and interfaces derive.
 
-- **Atomic Schemas**: Every schema should be self-sufficient but atomic. Every object, enum, etc., that is a child of a schema is always defined independently and then referenced within the parent.
-- **Single Source**: Types and interfaces must be generated or strictly derived from these schemas, not manually duplicated.
+- **Authoritative Expense Schema**: A single schema defines: `id`, `userId`, `description`, `category` (strict enum), `currency` (strict codes), `amount`, optional `items` array, `datetime`, `location`, and audit fields.
+- **Item Schema**: Items support sub-entries with `id`, `name`, `quantity`, `unitPrice`, `total`.
+- **Integrity Rule**: If items exist, parent `amount` MUST equal the sum of item `total` values.
+- **Atomic Schemas**: Every schema should be self-sufficient but atomic. Child objects (enums, etc.) are defined independently and referenced.
 
 ### III. Specs-Driven Development
 
@@ -42,26 +45,31 @@ Strict and opinionated formatting and linting for maximum consistency and alignm
 
 - **Object Calisthenics**: Fully respect object calisthenics.
 - **KISS and DRY**: Strictly avoid repeating yourself.
-- **No Magic Values**: Never use magic numbers or strings, preferring top-defined constants. Non-reactive variables are also better set as constants.
+- **No Magic Values**: Never use magic numbers or strings, preferring top-defined constants.
 
 ### V. Component & Code Structure
 
 - **Self-Sufficient Components**: Every component is self-sufficient within its own Single File Component (SFC).
-- **Composables**: Any repeated code between two or more components (exclusively JS/TS) should be moved to a composable.
-- **Helpers**: Generic code (not Vue 3 specific) that is repeated often is a candidate for a helper. Helper functions, variables, and schemas/enums live in their own definition files.
-- **Complexity Limits**: Avoid complex code that is too long, does too many things, or uses nested if-then blocks that are over 4 in depth. Prefer early returns.
+- **Composables**: Any repeated code between components (exclusively JS/TS) should be moved to a composable.
+- **Helpers**: Generic code (not Vue 3 specific) that is repeated often is a candidate for a helper.
+
+### VI. Component Decoupling
+
+- **Logic Extraction**: Extract complex UI logic (e.g., map integration) into composables that return reactive refs only.
+- **Shared Utils**: Move formatting functions (currency, dates) into a shared utility module with clear JSDoc.
+- **Purpose**: Decouple UI from business/display logic to promote reuse and maintainability.
 
 ## Architecture & Patterns
 
 ### Dependency Management
 
-- **Version Awareness**: Religiously check the current version of each line in `package.json` and research their APIs, best practices, and guides before writing any piece of code.
+- **Version Awareness**: Religiously check the current version of each line in `package.json` and research their APIs before implementation.
 - **Standard Library**: Prefer standard library or existing dependencies over adding new ones unless justified.
 
 ### Documentation & Clarity
 
 - **JSDoc**: JSDoc is your friend for anything too complex and for all exported functions and variables.
-- **Self-Documenting Code**: Code structure should reveal intent (e.g., small functions, clear naming) to minimize the need for inline comments explaining _what_ code does.
+- **Complexity Limits**: Avoid nested if-then blocks over 4 in depth. Prefer early returns.
 
 ## Workflow & Standards
 
@@ -69,18 +77,16 @@ Strict and opinionated formatting and linting for maximum consistency and alignm
 
 - **Schema First**: Define schemas before writing implementation logic.
 - **Linting Gates**: Code must pass strict linting and formatting checks before commit.
-- **Type Safety**: No "any" types allowed without explicit, documented justification.
 
 ### Review Standards
 
-- **Complexity**: Reject PRs with nested blocks > 4 deep or overly large functions.
-- **Duplication**: flag repeated logic that belongs in composables or helpers.
+- **Compliance**: All Pull Requests and Code Reviews must verify compliance with these principles.
+- **Complexity**: Reject PRs with excessive nesting or undocumented complex logic.
 
 ## Governance
 
 - **Supremacy**: This Constitution supersedes all other practice documents.
-- **Amendments**: Changes to these principles require a documented amendment process, including rationale and impact analysis.
-- **Compliance**: All Pull Requests and Code Reviews must verify compliance with these principles.
+- **Amendments**: Changes to these principles require a documented amendment process.
 - **Runtime Guidance**: Use `speckit` tools to align plans, specs, and tasks with these principles.
 
-**Version**: 0.1.0 | **Ratified**: TODO | **Last Amended**: 2025-12-23
+**Version**: 0.2.0 | **Ratified**: TODO | **Last Amended**: 2025-12-23

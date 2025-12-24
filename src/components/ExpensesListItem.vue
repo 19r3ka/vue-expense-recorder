@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { categoryDetails, Category } from '@/data/categories'
 import { toCamelCase } from '@/utils/stringUtils'
 import { formatCurrency, formatDateTime } from '@/utils/formatters'
-import type { Expense } from '@/schemas/expense'
+import type { Expense } from '@/schemas/expense.schema'
 import type { Component } from 'vue'
 import {
   Shirt,

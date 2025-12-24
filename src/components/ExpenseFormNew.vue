@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useExpensesStore } from '@/stores/expenses'
 import { Category } from '@/data/categories'
 import { currencyCodes, defaultCurrencyCode } from '@/data/currencies'
-import { toCamelCase } from '@/utils/stringUtils'
+import { toCamelCase, generateDescriptionFromItems } from '@/utils/stringUtils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -16,8 +16,20 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { toast } from 'vue-sonner'
-import { Loader2, MapPin } from 'lucide-vue-next'
+import { Loader2, MapPin, Plus, Trash2, Wand2 } from 'lucide-vue-next'
 import { useGeolocationMap } from '@/composables/useGeolocationMap'
+
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@/components/ui/table'
+import { calculateExpenseTotal } from '@/stores/expenses'
+import type { ExpenseItem } from '@/schemas/expense.schema'
+import { watch } from 'vue'
 
 const emit = defineEmits(['expense-saved'])
 const { t } = useI18n()
@@ -30,8 +42,11 @@ const form = ref({
   amount: 0,
   currency: defaultCurrencyCode,
   date: new Date().toISOString(),
-  location: null as { latitude: number; longitude: number; label: string } | null
+  location: null as { latitude: number; longitude: number; label: string } | null,
+  items: [] as ExpenseItem[]
 })
+
+const hasItems = computed(() => form.value.items.length > 0)
 
 const categoryItems = computed(() =>
   Object.keys(Category).map((category) => ({
@@ -40,12 +55,57 @@ const categoryItems = computed(() =>
   }))
 )
 
+// Auto-calculate total when items change
+watch(
+  () => form.value.items,
+  (newItems) => {
+    if (newItems.length > 0) {
+      newItems.forEach((item) => {
+        item.total = Number((item.quantity * item.unitPrice).toFixed(2))
+      })
+      form.value.amount = calculateExpenseTotal(newItems)
+    }
+  },
+  { deep: true }
+)
+
+function addItem() {
+  form.value.items.push({
+    id: crypto.randomUUID(),
+    name: '',
+    quantity: 1,
+    unitPrice: 0,
+    total: 0
+  })
+}
+
+function removeItem(index: number) {
+  form.value.items.splice(index, 1)
+}
+
+function handleGenerateDescription() {
+  const description = generateDescriptionFromItems(form.value.items)
+  if (!description) {
+    toast.info('Add items to generate a description')
+    return
+  }
+
+  if (form.value.description && form.value.description !== description) {
+    // Ideally use a dialog, but for now simple overwrite or append?
+    // Spec says "unless explicitly requested". The button IS the request.
+    // Just overwrite.
+    form.value.description = description
+    toast.success('Description updated')
+  } else {
+    form.value.description = description
+  }
+}
+
 async function handleLocate() {
   locate()
 }
 
 // Watch for position updates and geocode
-import { watch } from 'vue'
 watch(currentPosition, async (newPos) => {
   if (newPos) {
     const label = await reverseGeocode(newPos.latitude, newPos.longitude)
@@ -63,7 +123,8 @@ async function handleSubmit() {
     userId: 'user-1', // Placeholder
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
-    location: form.value.location || undefined
+    location: form.value.location || undefined,
+    items: form.value.items.length > 0 ? form.value.items : undefined
   })
 
   if (result.success) {
@@ -98,7 +159,68 @@ async function handleSubmit() {
     </div>
 
     <div class="space-y-2">
-      <Label for="description">{{ t('expenseForm.description') }}</Label>
+      <div class="flex items-center justify-between">
+        <Label>Items (Optional)</Label>
+        <Button type="button" variant="secondary" size="sm" @click="addItem">
+          <Plus class="h-4 w-4 mr-2" />
+          Add Item
+        </Button>
+      </div>
+
+      <div v-if="hasItems" class="border rounded-md">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead class="w-[40%]">Item</TableHead>
+              <TableHead class="w-[20%]">Qty</TableHead>
+              <TableHead class="w-[25%]">Price</TableHead>
+              <TableHead class="w-[15%]"></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow v-for="(item, index) in form.items" :key="item.id">
+              <TableCell>
+                <Input v-model="item.name" placeholder="Item name" class="h-8" required />
+              </TableCell>
+              <TableCell>
+                <Input type="number" v-model.number="item.quantity" :min="0" class="h-8" required />
+              </TableCell>
+              <TableCell>
+                <Input
+                  type="number"
+                  v-model.number="item.unitPrice"
+                  :min="0"
+                  step="0.01"
+                  class="h-8"
+                  required
+                />
+              </TableCell>
+              <TableCell>
+                <Button type="button" variant="ghost" size="icon" @click="removeItem(index)">
+                  <Trash2 class="h-4 w-4 text-destructive" />
+                </Button>
+              </TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+
+    <div class="space-y-2">
+      <div class="flex items-center justify-between">
+        <Label for="description">{{ t('expenseForm.description') }}</Label>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          @click="handleGenerateDescription"
+          :disabled="!hasItems"
+          title="Auto-generate description from items"
+        >
+          <Wand2 class="h-4 w-4 mr-2" />
+          Auto-generate
+        </Button>
+      </div>
       <Input
         id="description"
         v-model="form.description"
@@ -118,7 +240,11 @@ async function handleSubmit() {
             step="0.01"
             v-model.number="form.amount"
             required
-            class="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 pl-12"
+            :readonly="hasItems"
+            :class="[
+              'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 pl-12',
+              hasItems ? 'opacity-70 cursor-not-allowed' : ''
+            ]"
           />
           <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-medium text-sm">
             {{ form.currency }}

@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type { Expense } from '../schemas/expense'
+import type { Expense } from '../schemas/expense.schema'
 
 export class ExpenseDatabase extends Dexie {
   expenses!: Table<Expense, string> // id is string (UUID)

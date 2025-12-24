@@ -1,7 +1,7 @@
 import { computed, reactive } from 'vue'
 import { defineStore } from 'pinia'
 import { db } from '@/db/dexie'
-import { ExpenseSchema, type Expense, CategorySchema } from '@/schemas/expense'
+import { ExpenseSchema, type Expense, CategorySchema } from '@/schemas/expense.schema'
 import { ok, err, type Result } from '@/utils/result'
 import { createValidationError, createDatabaseError, type AppError } from '@/errors/AppErrors'
 
@@ -106,11 +106,99 @@ export const useExpensesStore = defineStore('expenses', () => {
     }
   }
 
+  async function updateExpense(expense: Expense): Promise<Result<Expense, AppError>> {
+    state.loading = true
+    state.error = null
+
+    // Ensure total matches items if items exist
+    if (expense.items && expense.items.length > 0) {
+      expense.amount = calculateExpenseTotal(expense.items)
+    }
+
+    const validation = ExpenseSchema.safeParse(expense)
+    if (!validation.success) {
+      const error = createValidationError(
+        'Validation failed: ' + validation.error.issues[0].message,
+        validation.error.issues[0].path.join('.')
+      )
+      state.error = error
+      state.loading = false
+      return err(error)
+    }
+
+    try {
+      await db.expenses.put(expense)
+      const index = state.expenses.findIndex((e) => e.id === expense.id)
+      if (index !== -1) {
+        state.expenses[index] = expense
+      } else {
+        // Should not happen if updating existing, but good to handle
+        state.expenses.unshift(expense)
+      }
+      return ok(expense)
+    } catch (e) {
+      const error = createDatabaseError('Failed to update expense', 'write', e)
+      state.error = error
+      return err(error)
+    } finally {
+      state.loading = false
+    }
+  }
+
+  async function addExpenseItem(
+    expenseId: string,
+    item: Exclude<Expense['items'], undefined>[number]
+  ): Promise<Result<Expense, AppError>> {
+    const expense = state.expenses.find((e) => e.id === expenseId)
+    if (!expense) {
+      return err(createValidationError('Expense not found', 'id'))
+    }
+
+    const newItems = [...(expense.items || []), item]
+    const updatedExpense = {
+      ...expense,
+      items: newItems,
+      amount: calculateExpenseTotal(newItems),
+      updatedAt: new Date().toISOString()
+    }
+
+    return updateExpense(updatedExpense)
+  }
+
+  async function removeExpenseItem(
+    expenseId: string,
+    itemId: string
+  ): Promise<Result<Expense, AppError>> {
+    const expense = state.expenses.find((e) => e.id === expenseId)
+    if (!expense) {
+      return err(createValidationError('Expense not found', 'id'))
+    }
+
+    const newItems = (expense.items || []).filter((i) => i.id !== itemId)
+    const updatedExpense = {
+      ...expense,
+      items: newItems,
+      amount: calculateExpenseTotal(newItems),
+      updatedAt: new Date().toISOString()
+    }
+
+    return updateExpense(updatedExpense)
+  }
+
   return {
     expenses,
     isLoading,
     lastError,
     fetchExpenses,
-    createExpense
+    createExpense,
+    updateExpense,
+    addExpenseItem,
+    removeExpenseItem
   }
 })
+
+// Helper for calculating total from items
+export function calculateExpenseTotal(items: Expense['items']): number {
+  if (!items || items.length === 0) return 0
+  return items.reduce((sum, item) => sum + item.total, 0)
+}
