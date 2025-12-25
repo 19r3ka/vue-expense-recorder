@@ -5,7 +5,6 @@ import {
   toCamelCase,
   capitalize
 } from '@/utils/stringUtils'
-import type { ExpenseItem } from '@/schemas/expense.schema'
 
 describe('stringUtils', () => {
   describe('toSnakeCase', () => {
@@ -39,18 +38,16 @@ describe('stringUtils', () => {
   })
 
   describe('generateDescriptionFromItems', () => {
-    const createItem = (name: string): ExpenseItem => ({
-      id: crypto.randomUUID(),
-      name,
-      quantity: 1,
-      unitPrice: 1,
-      total: 1
+    const createItem = (description: string): { description: string } => ({
+      description
     })
 
     it('returns empty string for empty items', () => {
       expect(generateDescriptionFromItems([])).toBe('')
-      // @ts-expect-error - testing invalid input
-      expect(generateDescriptionFromItems(undefined)).toBe('')
+      // @ts-ignore - testing invalid input
+      expect(generateDescriptionFromItems(undefined as unknown as { description: string }[])).toBe(
+        ''
+      )
     })
 
     it('returns single item name', () => {
@@ -59,13 +56,13 @@ describe('stringUtils', () => {
 
     it('returns two item names comma separated', () => {
       expect(generateDescriptionFromItems([createItem('Milk'), createItem('Bread')])).toBe(
-        'Milk, Bread'
+        'Milk & Bread'
       )
     })
 
     it('returns summary for 3 items', () => {
       const items = [createItem('Milk'), createItem('Bread'), createItem('Eggs')]
-      expect(generateDescriptionFromItems(items)).toBe('Milk, Bread, and 1 other')
+      expect(generateDescriptionFromItems(items)).toBe('Milk, Bread & 1 more')
     })
 
     it('returns summary for 4 items', () => {
@@ -75,12 +72,12 @@ describe('stringUtils', () => {
         createItem('Eggs'),
         createItem('Cheese')
       ]
-      expect(generateDescriptionFromItems(items)).toBe('Milk, Bread, and 2 others')
+      expect(generateDescriptionFromItems(items)).toBe('Milk, Bread & 2 more')
     })
 
     it('ignores empty names', () => {
       const items = [createItem('Milk'), createItem('  '), createItem('Bread')]
-      expect(generateDescriptionFromItems(items)).toBe('Milk, Bread')
+      expect(generateDescriptionFromItems(items)).toBe('Milk & Bread')
     })
 
     it('returns empty string if all names are empty', () => {

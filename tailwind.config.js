@@ -20,44 +20,55 @@ export default {
     },
     extend: {
       colors: {
-        border: 'hsl(var(--border))',
-        input: 'hsl(var(--input))',
-        ring: 'hsl(var(--ring))',
-        background: 'hsl(var(--background))',
-        foreground: 'hsl(var(--foreground))',
+        // OVERWRITING WITH SCROOGE TOKENS
+        border: '#27272a', // border-dark
+        input: '#27272a',
+        ring: '#6366f1', // primary
+        background: '#09090B', // background-dark
+        foreground: '#f1f5f9', // slate-100
+
         primary: {
-          DEFAULT: 'hsl(var(--primary))',
-          foreground: 'hsl(var(--primary-foreground))'
-        },
-        secondary: {
-          DEFAULT: 'hsl(var(--secondary))',
-          foreground: 'hsl(var(--secondary-foreground))'
-        },
-        destructive: {
-          DEFAULT: 'hsl(var(--destructive))',
-          foreground: 'hsl(var(--destructive-foreground))'
-        },
-        muted: {
-          DEFAULT: 'hsl(var(--muted))',
-          foreground: 'hsl(var(--muted-foreground))'
-        },
-        accent: {
-          DEFAULT: 'hsl(var(--accent))',
-          foreground: 'hsl(var(--accent-foreground))'
-        },
-        popover: {
-          DEFAULT: 'hsl(var(--popover))',
-          foreground: 'hsl(var(--popover-foreground))'
+          DEFAULT: '#6366f1',
+          dark: '#4338ca',
+          foreground: '#ffffff'
         },
         card: {
-          DEFAULT: 'hsl(var(--card))',
-          foreground: 'hsl(var(--card-foreground))'
+          DEFAULT: '#121217', // card-dark
+          highlight: '#18181b',
+          foreground: '#f1f5f9'
+        },
+        success: '#10b981',
+        health: '#86efac', // Sage Green for 165cm BMI Goal tracking
+        danger: '#f43f5e',
+
+        // Retaining Shadcn semantic naming for compatibility
+        secondary: {
+          DEFAULT: '#18181b',
+          foreground: '#f1f5f9'
+        },
+        muted: {
+          DEFAULT: '#18181b',
+          foreground: '#94a3b8' // slate-400
+        },
+        accent: {
+          DEFAULT: '#1e1e24',
+          foreground: '#f1f5f9'
         }
       },
       borderRadius: {
+        xl: '12px', // Specific to Scrooge cards
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)'
+      },
+      fontFamily: {
+        display: ['Inter', 'sans-serif'],
+        sans: ['Inter', 'sans-serif'],
+        mono: ['JetBrains Mono', 'monospace'] // Forces the "Pro-Tool" look
+      },
+      spacing: {
+        14: '3.5rem', // Header height
+        18: '4.5rem' // Nav height
       },
       keyframes: {
         'accordion-down': {

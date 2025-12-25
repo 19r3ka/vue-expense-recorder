@@ -1,11 +1,10 @@
 <!--
 Sync Impact Report:
-- Version Change: 0.1.0 -> 0.2.0
+- Version Change: 0.2.0 -> 0.3.0
 - Modified Principles:
-  - I. Narrow and Precise Typing: Added "Zero-Any" mandate and typed return requirements.
-  - II. Schema-Driven Development: Defined authoritative Expense schema fields and integrity rules.
+  - None (New principle added)
 - Added Sections:
-  - VI. Component Decoupling: Extract logic to composables; move formatting to shared utils.
+  - VII. Lean & Pragmatic Dependencies: Defined "Build vs Buy" strategy focusing on bundle size and complexity.
 - Templates Validated:
   - .specify/templates/plan-template.md: ✅ Compatible
   - .specify/templates/spec-template.md: ✅ Compatible
@@ -59,6 +58,14 @@ Strict and opinionated formatting and linting for maximum consistency and alignm
 - **Shared Utils**: Move formatting functions (currency, dates) into a shared utility module with clear JSDoc.
 - **Purpose**: Decouple UI from business/display logic to promote reuse and maintainability.
 
+### VII. Lean & Pragmatic Dependencies
+
+Follow best practices when choosing between own helper function and code VS library imports. Always weigh robustness against bundle size.
+
+- **Hybrid Approach**: Start with custom helpers or helpers already included in the third-party modules present in the project. Migrate to dedicated libraries only when complexity grows beyond scope.
+- **Bundle Audit**: Audit bundle size regularly to ensure dependencies justify their weight.
+- **Document Rationale**: Document the rationale for each library adoption to maintain architectural clarity and consistency.
+
 ## Architecture & Patterns
 
 ### Dependency Management
@@ -89,4 +96,4 @@ Strict and opinionated formatting and linting for maximum consistency and alignm
 - **Amendments**: Changes to these principles require a documented amendment process.
 - **Runtime Guidance**: Use `speckit` tools to align plans, specs, and tasks with these principles.
 
-**Version**: 0.2.0 | **Ratified**: TODO | **Last Amended**: 2025-12-23
+**Version**: 0.3.0 | **Ratified**: TODO | **Last Amended**: 2025-12-25

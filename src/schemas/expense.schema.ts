@@ -1,7 +1,6 @@
 import { z } from 'zod'
 
-// Define a type-safe way to access the new iso.datetime() function if it's not in the standard types
-const zodIso = (z as unknown as { iso: { datetime: () => z.ZodType<string> } }).iso
+// --- Enums & Constants ---
 
 export const CategorySchema = z.enum([
   'Clothing',
@@ -16,14 +15,14 @@ export const CategorySchema = z.enum([
   'Utilities',
   'Other'
 ])
-
 export type Category = z.infer<typeof CategorySchema>
 
 export const CurrencyCodeSchema = z
   .string()
   .length(3)
   .transform((val) => val.toUpperCase())
-export type CurrencyCode = string // Using string as base, but validated by schema
+
+// --- Sub-Entities ---
 
 export const LocationSchema = z.object({
   latitude: z.number().min(-90).max(90),
@@ -31,55 +30,73 @@ export const LocationSchema = z.object({
   label: z.string().default('')
 })
 
-export type Location = z.infer<typeof LocationSchema>
-
 export const ExpenseItemSchema = z
   .object({
-    id: z.uuid(),
-    name: z.string().min(1, 'Item name is required'),
-    quantity: z.number().min(0),
+    id: z.string().uuid(),
+    description: z.string().min(1, 'Description is required'),
+    category: CategorySchema,
+    quantity: z.number().min(0).default(1),
     unitPrice: z.number().min(0),
     total: z.number().min(0)
   })
   .refine(
     (data) => {
-      // Floating point check optional here, but good for sanity
+      // Integrity check: total ~= quantity * unitPrice
       return Math.abs(data.quantity * data.unitPrice - data.total) < 0.01
     },
     {
-      message: 'Total must equal quantity * unitPrice',
+      message: 'Item total must equal quantity * unitPrice',
       path: ['total']
     }
   )
 
 export type ExpenseItem = z.infer<typeof ExpenseItemSchema>
 
+// --- Main Entities ---
+
 export const ExpenseSchema = z
   .object({
-    id: z.uuid(),
+    id: z.string().uuid(),
     userId: z.string().min(1),
+    // Derived or User-Specified Main Description
     description: z.string().min(1, 'Description is required'),
     amount: z.number().min(0),
     currency: CurrencyCodeSchema,
+    // Derived Main Category (Weighted Majority)
     category: CategorySchema,
-    date: zodIso.datetime(), // ISO 8601
-    items: z.array(ExpenseItemSchema).optional(),
+    date: z.string().datetime(),
+    items: z.array(ExpenseItemSchema).min(1, 'At least one line item is required'),
     location: LocationSchema.optional(),
-    createdAt: zodIso.datetime(),
-    updatedAt: zodIso.datetime()
+    merchant: z.string().optional(),
+    createdAt: z.string().datetime(),
+    updatedAt: z.string().datetime()
   })
   .refine(
     (data) => {
-      if (data.items && data.items.length > 0) {
-        const sum = data.items.reduce((acc, item) => acc + item.total, 0)
-        return Math.abs(sum - data.amount) < 0.01
-      }
-      return true
+      // Integrity check: amount ~= sum(items.total)
+      const itemSum = data.items.reduce((sum, item) => sum + item.total, 0)
+      return Math.abs(data.amount - itemSum) < 0.01
     },
     {
-      message: 'Expense amount must equal sum of items',
+      message: 'Transaction amount must equal sum of line items',
       path: ['amount']
     }
   )
 
 export type Expense = z.infer<typeof ExpenseSchema>
+
+// --- Budget Entity ---
+
+export const BudgetPeriodSchema = z.enum(['MONTHLY']) // MVP: Monthly only
+
+export const BudgetSchema = z.object({
+  id: z.string().uuid(),
+  userId: z.string().min(1),
+  categoryId: CategorySchema.nullable(), // Null = Global Budget
+  limit: z.number().positive(),
+  period: BudgetPeriodSchema.default('MONTHLY'),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime()
+})
+
+export type Budget = z.infer<typeof BudgetSchema>

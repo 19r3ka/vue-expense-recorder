@@ -8,48 +8,69 @@ export enum Category {
   Housing = 'Housing',
   Personal = 'Personal',
   Transportation = 'Transportation',
-  Utilities = 'Utilities'
+  Utilities = 'Utilities',
+  Other = 'Other'
 }
 
-export const categoryDetails = {
+export type CategoryType = 'ESSENTIAL' | 'DISCRETIONARY'
+
+export const categoryDetails: Record<
+  Category,
+  { icon: string; color: string; type: CategoryType }
+> = {
   [Category.Clothing]: {
     icon: 'mdi-tshirt-crew',
-    color: 'blue' // Primary blue for clothing
+    color: 'blue',
+    type: 'DISCRETIONARY'
   },
   [Category.Entertainment]: {
     icon: 'mdi-movie-open',
-    color: 'teal' // Teal for entertainment
+    color: 'teal',
+    type: 'DISCRETIONARY'
   },
   [Category.Food]: {
     icon: 'mdi-food',
-    color: 'green' // Primary green for food
+    color: 'green',
+    type: 'ESSENTIAL'
   },
   [Category.GiftDonation]: {
     icon: 'mdi-gift',
-    color: 'lime' // Primary red for gifts and donations
+    color: 'lime',
+    type: 'DISCRETIONARY'
   },
   [Category.HealthPersonalCare]: {
     icon: 'mdi-hospital-box',
-    color: 'light-blue' // Light blue for health and personal care
+    color: 'light-blue',
+    type: 'ESSENTIAL'
   },
   [Category.HouseholdSupply]: {
     icon: 'mdi-home-outline',
-    color: 'brown' // Brown for household supplies
+    color: 'brown',
+    type: 'ESSENTIAL'
   },
   [Category.Housing]: {
     icon: 'mdi-home-city',
-    color: 'blue-grey' // Blue-grey for housing expenses
+    color: 'blue-grey',
+    type: 'ESSENTIAL'
   },
   [Category.Personal]: {
     icon: 'mdi-account',
-    color: 'purple' // Primary purple for personal expenses
+    color: 'purple',
+    type: 'DISCRETIONARY'
   },
   [Category.Transportation]: {
     icon: 'mdi-bus',
-    color: 'amber' // Amber for transportation
+    color: 'amber',
+    type: 'ESSENTIAL'
   },
   [Category.Utilities]: {
     icon: 'mdi-flash',
-    color: 'deep-orange' // Deep orange for utilities
+    color: 'deep-orange',
+    type: 'ESSENTIAL'
+  },
+  [Category.Other]: {
+    icon: 'mdi-help-circle',
+    color: 'grey',
+    type: 'DISCRETIONARY'
   }
 }

@@ -15,18 +15,21 @@ function capitalize(word: string) {
   return word.charAt(0).toUpperCase() + word.slice(1)
 }
 
-function generateDescriptionFromItems(items: ExpenseItem[]): string {
+export function generateDescriptionFromItems(items: Pick<ExpenseItem, 'description'>[]): string {
   if (!items || items.length === 0) return ''
 
-  const names = items.map((i) => i.name.trim()).filter(Boolean)
-  if (names.length === 0) return ''
+  // 1. Get unique names/descriptions
+  const names = items.map((i) => (i.description || '').trim()).filter(Boolean)
+  const uniqueNames = Array.from(new Set(names))
 
-  if (names.length === 1) return names[0]
-  if (names.length === 2) return `${names[0]}, ${names[1]}`
+  if (uniqueNames.length === 0) return ''
 
-  const count = names.length - 2
-  const plural = count === 1 ? 'other' : 'others'
-  return `${names[0]}, ${names[1]}, and ${count} ${plural}`
+  // 2. Format
+  if (uniqueNames.length === 1) return uniqueNames[0]
+  if (uniqueNames.length === 2) return `${uniqueNames[0]} & ${uniqueNames[1]}`
+
+  // 3+ items: "Item1, Item2 & 1 more"
+  return `${uniqueNames[0]}, ${uniqueNames[1]} & ${uniqueNames.length - 2} more`
 }
 
-export { toCamelCase, toSnakeCase, capitalize, generateDescriptionFromItems }
+export { toCamelCase, toSnakeCase, capitalize }

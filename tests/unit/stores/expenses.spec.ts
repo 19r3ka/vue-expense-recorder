@@ -122,7 +122,17 @@ describe('Expenses Store', () => {
         category: 'Food',
         date: new Date().toISOString(),
         createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
+        updatedAt: new Date().toISOString(),
+        items: [
+          {
+            id: crypto.randomUUID(),
+            description: 'Item 1',
+            category: 'Food',
+            quantity: 1,
+            unitPrice: 10,
+            total: 10
+          }
+        ]
       }
       vi.mocked(db.expenses.add).mockRejectedValueOnce(new Error('Write error'))
 
@@ -145,7 +155,17 @@ describe('Expenses Store', () => {
         category: 'Food',
         date: new Date().toISOString(),
         createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
+        updatedAt: new Date().toISOString(),
+        items: [
+          {
+            id: crypto.randomUUID(),
+            description: 'Item 1',
+            category: 'Food',
+            quantity: 1,
+            unitPrice: 10,
+            total: 10
+          }
+        ]
       }
       vi.mocked(db.expenses.add).mockResolvedValueOnce(validData.id)
 
@@ -180,7 +200,17 @@ describe('Expenses Store', () => {
         category: 'Food',
         date: new Date().toISOString(),
         createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
+        updatedAt: new Date().toISOString(),
+        items: [
+          {
+            id: crypto.randomUUID(),
+            description: 'Item 1',
+            category: 'Food',
+            quantity: 1,
+            unitPrice: 10,
+            total: 10
+          }
+        ]
       }
       vi.mocked(db.expenses.put).mockRejectedValueOnce(new Error('Update error'))
 
@@ -203,7 +233,17 @@ describe('Expenses Store', () => {
         category: 'Food',
         date: new Date().toISOString(),
         createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
+        updatedAt: new Date().toISOString(),
+        items: [
+          {
+            id: crypto.randomUUID(),
+            description: 'Item 1',
+            category: 'Food',
+            quantity: 1,
+            unitPrice: 10,
+            total: 10
+          }
+        ]
       }
       store.expenses.push(expense)
 
@@ -226,7 +266,17 @@ describe('Expenses Store', () => {
         category: 'Food',
         date: new Date().toISOString(),
         createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
+        updatedAt: new Date().toISOString(),
+        items: [
+          {
+            id: crypto.randomUUID(),
+            description: 'Item 1',
+            category: 'Food',
+            quantity: 1,
+            unitPrice: 10,
+            total: 10
+          }
+        ]
       }
       vi.mocked(db.expenses.put).mockResolvedValueOnce(id)
 
@@ -272,7 +322,8 @@ describe('Expenses Store', () => {
 
       const newItem = {
         id: crypto.randomUUID(),
-        name: 'New Item',
+        description: 'New Item',
+        category: 'Food',
         quantity: 2,
         unitPrice: 10,
         total: 20
@@ -292,6 +343,8 @@ describe('Expenses Store', () => {
     it('removeExpenseItem updates total', async () => {
       const store = useExpensesStore()
       const expenseId = crypto.randomUUID()
+      const item1Id = crypto.randomUUID()
+      const item2Id = crypto.randomUUID()
       const initialExpense = {
         id: expenseId,
         userId: 'u1',
@@ -302,18 +355,35 @@ describe('Expenses Store', () => {
         date: new Date().toISOString(),
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-        items: [{ id: crypto.randomUUID(), name: 'I1', quantity: 2, unitPrice: 10, total: 20 }]
+        items: [
+          {
+            id: item1Id,
+            description: 'I1',
+            category: 'Food',
+            quantity: 1,
+            unitPrice: 10,
+            total: 10
+          },
+          {
+            id: item2Id,
+            description: 'I2',
+            category: 'Food',
+            quantity: 1,
+            unitPrice: 10,
+            total: 10
+          }
+        ]
       }
       store.expenses.push(initialExpense)
       vi.mocked(db.expenses.put).mockResolvedValueOnce(expenseId)
 
-      const result = await store.removeExpenseItem(expenseId, initialExpense.items![0].id)
+      const result = await store.removeExpenseItem(expenseId, item1Id)
       if (!result.success) {
         console.error('removeExpenseItem failed:', result.error.message)
       }
       expect(result.success).toBe(true)
       if (result.success) {
-        expect(result.data.amount).toBe(0)
+        expect(result.data.amount).toBe(10)
       }
     })
   })

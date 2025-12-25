@@ -4,6 +4,8 @@ Auto-generated from all feature plans. Last updated: 2025-12-23
 
 ## Active Technologies
 
+- TypeScript 5.4, Vue 3.4 + Dexie.js (Storage), Zod (Validation), Pinia (State), Tailwind CSS (Styling), Radix Vue (UI), @headlessui/vue (Pro-Tool UI). (003-granular-ledger)
+
 - TypeScript 5.4, Vue 3.5 + Zod, Dexie.js, Pinia, Tailwind CSS, shadcn-vue (002-itemized-expenses)
 - IndexedDB (via Dexie.js) (002-itemized-expenses)
 
@@ -25,6 +27,8 @@ npm test && npm run lint
 TypeScript 5.4, Vue 3.4: Follow standard conventions
 
 ## Recent Changes
+
+- 003-granular-ledger: Added TypeScript 5.4, Vue 3.4 + Dexie.js (Storage), Zod (Validation), Pinia (State), Tailwind CSS (Styling), Radix Vue (UI), @headlessui/vue (Pro-Tool UI).
 
 - 002-itemized-expenses: Added TypeScript 5.4, Vue 3.5 + Zod, Dexie.js, Pinia, Tailwind CSS, shadcn-vue
 

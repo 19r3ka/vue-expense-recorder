@@ -33,21 +33,49 @@ export const useExpensesStore = defineStore('expenses', () => {
     // Attempt to recover if it's just a category/currency issue
     if (typeof data === 'object' && data !== null) {
       const partial = data as Record<string, unknown>
+      const amount = typeof partial.amount === 'number' ? partial.amount : 0
+      const description =
+        (typeof partial.description === 'string' ? partial.description : '') || 'Legacy Expense'
+      const category = CategorySchema.safeParse(partial.category).success
+        ? partial.category
+        : 'Other'
+
+      // Backfill items for legacy data
+      let items = [] as Expense['items']
+      if (Array.isArray(partial.items) && partial.items.length > 0) {
+        // rough validation/cast could happen here, but we rely on Schema for strictness.
+        // If schema failed, items might be invalid. We try to keep them if they look ok, or regenerate.
+        // For now, if schema failed, we might want to regenerate items from total if items were the cause?
+        // Simplest migration: If items missing or invalid, create 1 item from total.
+        items = partial.items as Expense['items']
+      }
+
+      if (!items || items.length === 0) {
+        items = [
+          {
+            id: crypto.randomUUID(),
+            description: description,
+            category: (CategorySchema.safeParse(category).success ? category : 'Other') as Category,
+            quantity: 1,
+            unitPrice: amount,
+            total: amount
+          }
+        ]
+      }
+
       return {
         ...partial,
-        // Fallback category if invalid
-        category: CategorySchema.safeParse(partial.category).success ? partial.category : 'Other',
-        // Ensure required fields exist or provide defaults for migration
         id: (typeof partial.id === 'string' ? partial.id : '') || crypto.randomUUID(),
         userId: (typeof partial.userId === 'string' ? partial.userId : '') || 'system',
-        description:
-          (typeof partial.description === 'string' ? partial.description : '') || 'Legacy Expense',
-        amount: typeof partial.amount === 'number' ? partial.amount : 0,
+        description,
+        amount,
         currency:
           typeof partial.currency === 'string' && partial.currency.length === 3
             ? partial.currency.toUpperCase()
             : 'USD',
+        category,
         date: (typeof partial.date === 'string' ? partial.date : '') || new Date().toISOString(),
+        items,
         createdAt:
           (typeof partial.createdAt === 'string' ? partial.createdAt : '') ||
           new Date().toISOString(),

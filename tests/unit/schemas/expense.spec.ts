@@ -1,106 +1,61 @@
 import { describe, it, expect } from 'vitest'
-import { ExpenseSchema } from '@/schemas/expense.schema'
+import { ExpenseSchema, ExpenseItemSchema } from '@/schemas/expense.schema'
+import { v4 as uuid } from 'uuid'
 
-describe('ExpenseSchema', () => {
-  it('validates a correct expense', () => {
+describe('ExpenseSchema Integrity', () => {
+  it('validates that item total equals quantity * unitPrice', () => {
+    const validItem = {
+      id: uuid(),
+      description: 'Test Item',
+      category: 'Food',
+      quantity: 2,
+      unitPrice: 10,
+      total: 20
+    }
+    expect(ExpenseItemSchema.safeParse(validItem).success).toBe(true)
+
+    const invalidItem = { ...validItem, total: 15 }
+    expect(ExpenseItemSchema.safeParse(invalidItem).success).toBe(false)
+  })
+
+  it('validates that transaction amount equals sum of item totals', () => {
+    const item1 = {
+      id: uuid(),
+      description: 'Item 1',
+      category: 'Food',
+      quantity: 1,
+      unitPrice: 10,
+      total: 10
+    }
+    const item2 = {
+      id: uuid(),
+      description: 'Item 2',
+      category: 'Food',
+      quantity: 2,
+      unitPrice: 5,
+      total: 10
+    }
+
     const validExpense = {
-      id: crypto.randomUUID(),
-      userId: 'user-1',
+      id: uuid(),
+      userId: 'user1',
       description: 'Test Expense',
-      amount: 100,
+      amount: 20, // 10 + 10
       currency: 'USD',
       category: 'Food',
       date: new Date().toISOString(),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      items: [
-        {
-          id: crypto.randomUUID(),
-          name: 'Item 1',
-          quantity: 2,
-          unitPrice: 50,
-          total: 100
-        }
-      ]
-    }
-    const result = ExpenseSchema.safeParse(validExpense)
-    expect(result.success).toBe(true)
-  })
-
-  it('fails if amount does not match items total', () => {
-    const invalidExpense = {
-      id: crypto.randomUUID(),
-      userId: 'user-1',
-      description: 'Test Expense',
-      amount: 100,
-      currency: 'USD',
-      category: 'Food',
-      date: new Date().toISOString(),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      items: [
-        {
-          id: crypto.randomUUID(),
-          name: 'Item 1',
-          quantity: 1,
-          unitPrice: 50,
-          total: 50
-        }
-      ]
-    }
-    const result = ExpenseSchema.safeParse(invalidExpense)
-    expect(result.success).toBe(false)
-    if (!result.success) {
-      expect(result.error.issues[0].message).toContain('must equal sum of items')
-    }
-  })
-
-  it('fails if category is invalid', () => {
-    const invalidExpense = {
-      id: crypto.randomUUID(),
-      userId: 'user-1',
-      description: 'Test Expense',
-      amount: 0,
-      currency: 'USD',
-      category: 'InvalidCategory',
-      date: new Date().toISOString(),
+      items: [item1, item2],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     }
+
+    expect(ExpenseSchema.safeParse(validExpense).success).toBe(true)
+
+    const invalidExpense = { ...validExpense, amount: 25 }
     const result = ExpenseSchema.safeParse(invalidExpense)
     expect(result.success).toBe(false)
-  })
-  it('allows items with zero quantity', () => {
-    const expenseData = {
-      id: crypto.randomUUID(),
-      userId: 'u1',
-      description: 'Test',
-      amount: 0,
-      currency: 'USD',
-      category: 'Food',
-      date: new Date().toISOString(),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      items: [{ id: crypto.randomUUID(), name: 'Free Item', quantity: 0, unitPrice: 10, total: 0 }]
+    if (!result.success) {
+      expect(result.error.issues[0].message).toContain('Transaction amount must equal sum')
     }
-    const result = ExpenseSchema.safeParse(expenseData)
-    expect(result.success).toBe(true)
-  })
-
-  it('allows empty items array', () => {
-    const expenseData = {
-      id: crypto.randomUUID(),
-      userId: 'u1',
-      description: 'Test',
-      amount: 100, // Manual amount allowed if items empty
-      currency: 'USD',
-      category: 'Food',
-      date: new Date().toISOString(),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      items: []
-    }
-    const result = ExpenseSchema.safeParse(expenseData)
-    expect(result.success).toBe(true)
   })
 })

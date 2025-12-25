@@ -16,25 +16,20 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { toast } from 'vue-sonner'
-import { Loader2, MapPin, Plus, Trash2, Wand2 } from 'lucide-vue-next'
+import { Loader2, MapPin, Wand2 } from 'lucide-vue-next'
 import { useGeolocationMap } from '@/composables/useGeolocationMap'
 
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow
-} from '@/components/ui/table'
 import { calculateExpenseTotal } from '@/stores/expenses'
 import type { ExpenseItem } from '@/schemas/expense.schema'
 import { watch } from 'vue'
+import LedgerEntry from '@/components/ledger/LedgerEntry.vue'
+import { useAutoCategorization } from '@/composables/useAutoCategorization'
 
 const emit = defineEmits(['expense-saved'])
 const { t } = useI18n()
 const store = useExpensesStore()
 const { locate, isLocating, currentPosition, reverseGeocode } = useGeolocationMap()
+const { deriveMainCategory } = useAutoCategorization()
 
 const form = ref({
   description: '',
@@ -60,28 +55,12 @@ watch(
   () => form.value.items,
   (newItems) => {
     if (newItems.length > 0) {
-      newItems.forEach((item) => {
-        item.total = Number((item.quantity * item.unitPrice).toFixed(2))
-      })
       form.value.amount = calculateExpenseTotal(newItems)
+      form.value.category = deriveMainCategory(newItems)
     }
   },
   { deep: true }
 )
-
-function addItem() {
-  form.value.items.push({
-    id: crypto.randomUUID(),
-    name: '',
-    quantity: 1,
-    unitPrice: 0,
-    total: 0
-  })
-}
-
-function removeItem(index: number) {
-  form.value.items.splice(index, 1)
-}
 
 function handleGenerateDescription() {
   const description = generateDescriptionFromItems(form.value.items)
@@ -159,51 +138,7 @@ async function handleSubmit() {
     </div>
 
     <div class="space-y-2">
-      <div class="flex items-center justify-between">
-        <Label>Items (Optional)</Label>
-        <Button type="button" variant="secondary" size="sm" @click="addItem">
-          <Plus class="h-4 w-4 mr-2" />
-          Add Item
-        </Button>
-      </div>
-
-      <div v-if="hasItems" class="border rounded-md">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead class="w-[40%]">Item</TableHead>
-              <TableHead class="w-[20%]">Qty</TableHead>
-              <TableHead class="w-[25%]">Price</TableHead>
-              <TableHead class="w-[15%]"></TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <TableRow v-for="(item, index) in form.items" :key="item.id">
-              <TableCell>
-                <Input v-model="item.name" placeholder="Item name" class="h-8" required />
-              </TableCell>
-              <TableCell>
-                <Input type="number" v-model.number="item.quantity" :min="0" class="h-8" required />
-              </TableCell>
-              <TableCell>
-                <Input
-                  type="number"
-                  v-model.number="item.unitPrice"
-                  :min="0"
-                  step="0.01"
-                  class="h-8"
-                  required
-                />
-              </TableCell>
-              <TableCell>
-                <Button type="button" variant="ghost" size="icon" @click="removeItem(index)">
-                  <Trash2 class="h-4 w-4 text-destructive" />
-                </Button>
-              </TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
-      </div>
+      <LedgerEntry v-model="form.items" />
     </div>
 
     <div class="space-y-2">
