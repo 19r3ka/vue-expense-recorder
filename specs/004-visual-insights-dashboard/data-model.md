@@ -4,38 +4,40 @@
 
 ### DashboardInsights
 
-_Aggregated state for the current viewing period._
+_Aggregated state for the current month._
 
-| Field          | Type    | Description                       |
-| :------------- | :------ | :-------------------------------- |
-| `scroogeIndex` | Number  | 0-100 score                       |
-| `grade`        | String  | A+ through F                      |
-| `totalSpend`   | Number  | Sum of all current month expenses |
-| `burnRate`     | Number  | `totalSpend / globalBudget`       |
-| `pace`         | Number  | `currentDay / totalDaysInMonth`   |
-| `isOverPace`   | Boolean | True if burnRate > pace           |
+| Field          | Type    | Description                        |
+| :------------- | :------ | :--------------------------------- |
+| `scroogeGrade` | String  | A+ through F (Primary focal point) |
+| `scroogeScore` | Number  | 0-100 normalized score             |
+| `totalSpend`   | Number  | Monthly summed amount              |
+| `globalBudget` | Number  | Total monthly limit                |
+| `burnRate`     | Number  | `totalSpend / globalBudget`        |
+| `pace`         | Number  | `currentDay / totalDaysInMonth`    |
+| `isOverPace`   | Boolean | True if `burnRate > pace`          |
 
 ### CategoryAggregate
 
-_Distribution data._
+_Distribution of spending._
 
-| Field        | Type   | Description          |
-| :----------- | :----- | :------------------- |
-| `category`   | String | Name                 |
-| `total`      | Number | Summed amount        |
-| `percentage` | Number | Ratio of total spend |
+| Field          | Type    | Description                     |
+| :------------- | :------ | :------------------------------ |
+| `category`     | String  | Category name                   |
+| `amount`       | Number  | Total spent                     |
+| `percentage`   | Number  | Ratio of monthly spend          |
+| `isOverBudget` | Boolean | True if exceeds category budget |
 
 ### SimulationResult
 
-_Output of the Impulse Simulator._
+_Transient output of the Impulse Simulator._
 
-| Field            | Type   | Description                    |
-| :--------------- | :----- | :----------------------------- |
-| `baseGrade`      | String | Current grade                  |
-| `projectedGrade` | String | Grade after hypothetical spend |
-| `gradeDelta`     | Number | Difference in scrooge index    |
+| Field            | Type   | Description                  |
+| :--------------- | :----- | :--------------------------- |
+| `originalGrade`  | String | Grade before simulated spend |
+| `projectedGrade` | String | Grade after simulated spend  |
+| `delta`          | Number | Impact on scrooge score      |
 
-## Validation Rules
+## Validation Rules (Analytics)
 
-1. **Temporal Boundaries**: Aggregates MUST strictly filter by ISO Date strings matching the current UTC month boundaries.
-2. **Empty States**: If `globalBudget === 0`, `burnRate` MUST default to 0 and `grade` should indicate "No Budget Set".
+1. **Division by Zero**: If `globalBudget` is 0, `burnRate` MUST default to 0 and `scroogeGrade` MUST indicate "No Budget Set".
+2. **Date Normalization**: All comparisons MUST use the same UTC day-of-month for valid velocity stats.

@@ -3,7 +3,7 @@
 **Feature Branch**: `004-visual-insights-dashboard`  
 **Created**: 2025-12-25  
 **Status**: Draft  
-Input\*\*: User description: "Implement a Visual Insights Dashboard tracking financial vitality..."
+**Input**: User description: "Implement a Visual Insights Dashboard tracking financial vitality..."
 
 ## Clarifications
 
@@ -14,6 +14,11 @@ Input\*\*: User description: "Implement a Visual Insights Dashboard tracking fin
 - Q: Should we use a dedicated charting library or implement lightweight, custom SVG/CSS components? → A: Hybrid approach (Custom for vitality, library for trends), focusing on performance.
 - Q: At what frequency or trigger should the "Pace" vs "Burn" metrics be re-calculated? → A: Fully Reactive (On every store/data change)
 - Q: Should the Impulse Simulator support multiple concurrent simulations or "saving" a simulation? → A: Transient Only (Resets on close/refresh)
+- Q: When comparing to previous month, should data be normalized? → A: Normalized Progress (Compare Day N of current vs. Day N of previous)
+- Q: What is the minimum accessibility standard for visualizations? → A: WCAG 2.1 AA (Double encoding: color + icon/label)
+- Q: Should the simulator allow for custom dates? → A: Always Today (Hypothetical spend added to current progress)
+- Q: How should the visualization handle a large number of categories? → A: Top 5 + Other (Ranked by spend, group remaining)
+- Q: Should the "Burn vs Pace" visual show daily trends or just aggregate totals? → A: Trend Line (Cumulative spend line vs. Budget pace line)
 
 ## User Scenarios & Testing
 
@@ -86,13 +91,14 @@ As a user, I want to enter a potential purchase amount and see how it would impa
 ### Functional Requirements
 
 - **FR-001**: System MUST display the "Scrooge Index" letter grade (A+ to F) on the Dashboard.
-- **FR-002**: System MUST visualize "Burn" vs "Pace" using a dual-metric progress component or comparison chart.
-- **FR-003**: System MUST provide a "Category Distribution" visualization for current month-to-date spending.
-- **FR-004**: System MUST include an "Impulse Simulator" where users can input an amount and select a Category to see the simulated Scrooge Index impact.
+- **FR-002**: System MUST visualize "Burn" vs "Pace" using a trend line chart comparing cumulative daily spend against a linear budget pace line.
+- **FR-003**: System MUST provide a "Category Distribution" visualization limited to the Top 5 categories by total spend, PLUS a high-density "Critical Alert" list showing the Top 3 categories currently exceeding their budget limits.
+- **FR-004**: System MUST include an "Impulse Simulator" where users can input an amount and select a Category to see the simulated Scrooge Index impact for the current date.
 - **FR-005**: Impulse Simulator state MUST be transient and reset when the dashboard is closed or the view is refreshed.
-- **FR-006**: System MUST support toggling between "Current Month" and "Previous Month" views for all insights.
+- **FR-006**: System MUST support toggling between "Current Month" and "Previous Month" views for all insights; when viewing Previous Month, data MUST be normalized to the same day-of-month as the current date for valid velocity comparison.
 - **FR-007**: Visualizations MUST update automatically when data in the `expenses` or `budgets` stores changes.
 - **FR-008**: System MUST use metric units and monospaced/tabular-nums for all financial figures (per Constitution).
+- **FR-009**: Visualizations MUST adhere to WCAG 2.1 AA standards, ensuring that status (e.g., overspending) is conveyed through double-encoding (color plus icons or text labels).
 
 ### Key Entities
 
@@ -108,4 +114,4 @@ As a user, I want to enter a potential purchase amount and see how it would impa
 - **SC-002**: Burn-rate calculations are 100% accurate relative to the authoritative Scrooge Index algorithm.
 - **SC-003**: Simulator provides feedback in under 100ms after amount entry.
 - **SC-004**: Chart rendering MUST NOT drop below 60fps during interactions (e.g., toggling months).
-- **SC-005**: Users report high confidence in purchase decisions based on dashboard feedback (validated via user testing).
+- **SC-005**: User interactions with the Impulse Simulator (input-to-output) are completed in under 15 seconds for 90% of sessions, indicating efficient decision support.

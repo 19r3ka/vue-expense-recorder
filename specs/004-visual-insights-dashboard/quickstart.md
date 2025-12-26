@@ -1,41 +1,45 @@
 # Quickstart: Dashboard Analytics
 
-## 1. Accessing Insights
+## 1. Using the Analytics Store
+
+The `useAnalyticsStore` provides pre-calculated insights for the current month.
 
 ```typescript
 import { useAnalyticsStore } from '@/stores/analytics'
 
 const analytics = useAnalyticsStore()
 
-// Reactively watch insights
-console.log(`Current Grade: ${analytics.currentMonthSummary.grade}`)
-console.log(
-  `Burn vs Pace: ${analytics.currentMonthSummary.burnRate} vs ${analytics.currentMonthSummary.pace}`
-)
+// Access the current month summary
+console.log(`Current Grade: ${analytics.currentSummary.grade}`)
+console.log(`Burn Rate: ${analytics.currentSummary.burnRate * 100}%`)
 ```
 
-## 2. Running a Simulation
+## 2. Triggering a Simulation
+
+Simulate a purchase without persisting data.
 
 ```typescript
-const result = analytics.simulateExpense({
-  amount: 500,
-  category: 'Entertainment'
-})
+const result = analytics.simulateImpulse(500, 'Entertainment')
 
-if (result.projectedGrade !== result.baseGrade) {
-  console.warn(`Warning: This will drop your grade to ${result.projectedGrade}!`)
+if (result.delta < -5) {
+  alert(
+    `Warning: This purchase will drop your grade from ${result.originalGrade} to ${result.projectedGrade}`
+  )
 }
 ```
 
 ## 3. High-Density Layout Pattern
 
+Use the 12-column grid for mobile dashboards.
+
 ```html
 <div class="grid grid-cols-12 gap-4 pb-safe font-mono">
-  <div class="col-span-6">
-    <ScroogeIndexCard />
+  <div class="col-span-12">
+    <VitalityGrade :grade="grade" />
   </div>
   <div class="col-span-6">
-    <BurnRateRing />
+    <BurnRateRing :burn="burn" :pace="pace" />
   </div>
+  <!-- ... -->
 </div>
 ```

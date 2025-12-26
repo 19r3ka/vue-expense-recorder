@@ -7,33 +7,29 @@
 
 ## Summary
 
-Implement a high-performance visual dashboard for financial vitality. Key elements include real-time "Scrooge Index" grade display, a comparative "Burn vs Pace" visualization using custom reactive SVG components, and an impulse purchase simulator. All analytics will be computed locally in Pinia getters to ensure zero-latency feedback, with a mobile-first high-density grid layout adhering to `pb-safe` and `font-mono` constraints.
+Implement a high-performance visual dashboard for financial vitality. Key elements include a prominent "Scrooge Index" letter grade, reactive "Burn Rate" trend lines, and a category distribution chart. All analytics will be computed locally via Pinia getters to ensure zero-latency feedback. The UI will use a high-density CSS Grid for mobile, adhering to `font-mono`, `tabular-nums`, and `pb-safe` constraints.
 
 ## Technical Context
 
-**Language/Version**: TypeScript 5.4, Vue 3.4
-**Primary Dependencies**: Pinia (State/Analytics), Tailwind CSS (Grid/Styling), @headlessui/vue (Simulator Modal), Lucide Vue Next (Icons).
-**Storage**: IndexedDB (via Dexie.js) for historical data access.
-**Testing**: Vitest (Unit tests for analytics logic).
-**Target Platform**: Modern Web (Mobile First).
-**Project Type**: Single Project (Vue SPA).
-**Performance Goals**: 60fps interaction speed; <100ms simulator feedback.
-**Constraints**:
-
-- All analytics MUST be local (zero-latency).
-- UI MUST use `font-mono` for all labels and financial figures.
-- Layout MUST be compliant with `pb-safe` for mobile safe-areas.
-- High-density CSS Grid for mobile dashboard.
+**Language/Version**: TypeScript 5.4, Vue 3.4  
+**Primary Dependencies**: Pinia (State Management), Tailwind CSS (Grid/Styling), ApexCharts (Trend lines), @headlessui/vue (Simulator interactions)  
+**Storage**: IndexedDB via Dexie.js (Current Monthly Data)  
+**Testing**: Vitest (Unit tests for scrooge logic and aggregations)  
+**Target Platform**: Modern Web (Mobile First / PWA)
+**Project Type**: single
+**Performance Goals**: <100ms reactivity for simulated spend; 60fps rendering during interactions.
+**Constraints**: Zero-latency local analytics; font-mono labels; pb-safe layout for bottom nav. Prefer custom SVG for all sparklines and rings; ApexCharts is reserved only for complex trend lines if SVG maintenance exceeds 4 hours of development.
+**Scale/Scope**: Month-to-date aggregation of up to 1000 transactions.
 
 ## Constitution Check
 
 _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 
-- [x] **Narrow and Precise Typing**: Strict interfaces for `DashboardInsights` and `SimulatorResult`.
-- [x] **Schema-Driven Development**: Analytics will aggregate data based on authoritative `Expense` and `Budget` schemas.
-- [x] **Component Decoupling**: Analytics logic moved from UI components to Pinia getters/actions.
-- [x] **Lean Dependencies**: Custom SVG visualizations favored over heavy charting libraries for performance and bundle size.
-- [x] **Strict Consistency**: Use of `tabular-nums` and `font-mono` for financial consistency.
+- [x] **Narrow and Precise Typing**: All analytics results will be strictly typed (e.g. `ScroogeGrade`, `CategoryAggregate`).
+- [x] **Schema-Driven Development**: Aggregates derive from authoritative `Expense` and `Budget` schemas.
+- [x] **Component Decoupling**: Visual components (Charts) will be decoupled from math logic (Utils).
+- [x] **Lean & Pragmatic Dependencies**: Hybrid approach: Custom SVG for vitality rings, ApexCharts for trend lines.
+- [x] **Strict Consistency**: Monospaced tabular numbers for all financial data.
 
 ## Project Structure
 
@@ -45,7 +41,7 @@ specs/004-visual-insights-dashboard/
 ├── research.md          # Phase 0 output
 ├── data-model.md        # Phase 1 output
 ├── quickstart.md        # Phase 1 output
-├── contracts/           # Phase 1 output
+├── contracts/           # Phase 1 output (Aggregator logic)
 └── tasks.md             # Phase 2 output
 ```
 
@@ -55,22 +51,23 @@ specs/004-visual-insights-dashboard/
 src/
 ├── components/
 │   └── dashboard/
-│       ├── BurnRateVisual.vue     # Custom SVG dual-metric ring/bar
-│       ├── CategoryBreakdown.vue  # Category distribution chart
-│       └── ImpulseSimulator.vue   # Transient simulation overlay
-├── composables/
-│   └── useDashboardAnalytics.ts   # Bridge between Pinia and UI
+│       ├── BurnRateVisual.vue     # Custom SVG / Trend Line
+│       ├── CategoryDistribution.vue # Donut/Bar Chart
+│       ├── ImpulseSimulator.vue   # Transient Modal
+│       └── VitalityGrade.vue      # Primary focal point
 ├── stores/
-│   └── analytics.ts               # Local analytics and getters
+│   └── analytics.ts               # Local analytics store
 └── utils/
     └── math/
-        └── analytics.ts           # Pure math functions for scrooge logic
+        └── scroogeAggregator.ts   # Pure calculation logic
 ```
 
-**Structure Decision**: Add `stores/analytics.ts` to centralize computation and separate it from raw data management in `expenses.ts`.
+**Structure Decision**: Centralize all "Vitality" math in a pure utility file `scroogeAggregator.ts` to allow testing without store/state side-effects.
 
 ## Complexity Tracking
 
-| Violation                         | Why Needed              | Simpler Alternative Rejected Because                                               |
-| --------------------------------- | ----------------------- | ---------------------------------------------------------------------------------- |
-| Hybrid Visualization (Custom SVG) | Performance & Precision | Standard libraries are too heavy or inflexible for the "Burn vs Pace" dual-visual. |
+| Violation                   | Why Needed         | Simpler Alternative Rejected Because                                                                                          |
+| --------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Hybrid Visualization (Apex) | UX Depth           | Custom SVG for trend lines is complex to maintain for interaction (tooltips).                                                 |
+| High-Density Grid           | Mobile Information | Standard stacking hides too much data on small screens.                                                                       |
+| ApexCharts                  | Interaction depth  | Simple SVG fails to provide accessible tooltips for trend-line data points without significant custom focus-management logic. |

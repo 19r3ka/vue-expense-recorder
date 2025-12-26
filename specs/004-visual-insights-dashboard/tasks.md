@@ -5,126 +5,119 @@ description: 'Task list for Visual Insights Dashboard implementation'
 # Tasks: Visual Insights Dashboard
 
 **Input**: Design documents from `/specs/004-visual-insights-dashboard/`
-**Prerequisites**: plan.md, spec.md, research.md, data-model.md
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/
 
-**Tests**: Unit tests for analytics logic are highly recommended to ensure accuracy of the Scrooge Index and Burn Rate calculations.
+**Tests**: Unit tests for analytics logic are REQUIRED to ensure Scrooge Index and Burn Rate accuracy. UI tests are optional but recommended for simulator interactions.
 
-**Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
+**Organization**: Tasks are grouped by user story to enable independent implementation and testing.
 
 ## Phase 1: Setup (Shared Infrastructure)
 
-**Purpose**: Project initialization and basic structure.
+**Purpose**: Project initialization and basic structure
 
-- [x] T001 Install `apexcharts` and `vue3-apexcharts` dependencies in `package.json`
-- [x] T002 [P] Create `src/utils/math/analytics.ts` for pure calculation logic
-- [x] T003 [P] Create `src/stores/analytics.ts` for reactive state and aggregation
+- [x] T001 Install dependencies: `npm install apexcharts vue3-apexcharts @headlessui/vue`
+- [x] T002 [P] Create directory structure: `src/utils/math/`, `src/components/dashboard/`
+- [x] T003 [P] Create `src/utils/math/scroogeAggregator.ts` for pure calculation logic
 
 ---
 
 ## Phase 2: Foundational (Analytics Layer)
 
-**Purpose**: Core calculation engines that MUST be complete before UI can be built.
+**Purpose**: Core calculation engine and state management
 
-- [x] T004 Implement `calculateScroogeIndex` and `calculateBurnStats` in `src/utils/math/analytics.ts` (Refactor and migrate logic from Feature 003 `useScroogeIndex.ts`)
-- [x] T005 Implement `currentMonthSummary` and `previousMonthSummary` getters in `src/stores/analytics.ts`
-- [x] T006 [P] Implement `categoryDistribution` aggregation in `src/stores/analytics.ts`
-- [x] T007 [P] Create `src/composables/useDashboardAnalytics.ts` to bridge store to UI
-- [x] T025 [US1] Implement "No Budget" UI state in `ScroogeGradeCard.vue` (display "N/A" and CTA link)
+- [x] T004 Implement `aggregateMonthlyVitality` in `src/utils/math/scroogeAggregator.ts` (Refactor existing scrooge logic from feature 003 into this pure utility)
+- [x] T005 [P] Create `tests/unit/utils/scroogeAggregator.spec.ts` and verify all edge cases (div by zero, month boundaries)
+- [x] T006 Create `src/stores/analytics.ts` using `useExpensesStore` and `useBudgetsStore`
+- [x] T007 Implement Pinia getters in `src/stores/analytics.ts`: `currentMonthSummary`, `previousMonthSummary`
+- [x] T008 [P] Implement `simulateImpulse` action in `src/stores/analytics.ts`
 
-**Checkpoint**: Analytics layer is ready and verified via unit tests.
+**Checkpoint**: Analytics layer ready and verified with unit tests.
 
 ---
 
-## Phase 3: User Story 1 - Real-time Scrooge Index Visualization (Priority: P1)
+## Phase 3: User Story 1 - Real-time Scrooge Index Visualization (Priority: P1) 🎯 MVP
 
-**Goal**: Display current health grade on dashboard.
+**Goal**: Display current health grade as the dashboard focal point.
 
-**Independent Test**: Dashboard shows correct letter grade from `useAnalyticsStore`.
+**Independent Test**: Dashboard shows correct letter grade (A-F) based on local expense data.
 
 ### Implementation for User Story 1
 
-- [x] T008 [P] [US1] Create `src/components/dashboard/ScroogeGradeCard.vue` using high-density grid
-- [x] T009 [US1] Integrate `ScroogeGradeCard` into `src/views/DashboardView.vue`
-- [x] T010 [US1] Verify reactive updates when new expenses are added in `src/stores/expenses.ts`
+- [x] T009 [P] [US1] Create `src/components/dashboard/VitalityGrade.vue` with focal letter grade and score
+- [x] T010 [US1] Integrate `VitalityGrade` into `src/views/DashboardView.vue` using 12-column grid
+- [x] T011 [US1] Ensure `VitalityGrade` uses `font-mono` and `tabular-nums` for all stats
 
 ---
 
 ## Phase 4: User Story 2 - Burn-Rate Progress Visualization (Priority: P1)
 
-**Goal**: Visual comparative progress of time vs money.
+**Goal**: Visual comparison of spending velocity against budget pace.
 
-**Independent Test**: SVG ring/bar correctly maps Pace vs Burn ratios.
+**Independent Test**: Custom SVG indicator correctly reflects Pace vs Burn percentages.
 
 ### Implementation for User Story 2
 
-- [x] T011 [P] [US2] Create `src/components/dashboard/BurnRateVisual.vue` as a custom SVG component
-- [x] T012 [US2] Implement color-shift logic (green to red) based on `isOverPace` in `BurnRateVisual.vue`
-- [x] T013 [US2] Add `BurnRateVisual` to the Dashboard grid in `src/views/DashboardView.vue`
+- [x] T012 [P] [US2] Create `src/components/dashboard/BurnRateVisual.vue` as a custom SVG ring/arc component
+- [x] T013 [US2] Implement color-shift logic in `BurnRateVisual` (green/amber/red based on velocity)
+- [x] T014 [US2] Add `BurnRateVisual` to the dashboard grid in `src/views/DashboardView.vue`
 
 ---
 
 ## Phase 5: User Story 3 - Category Spending Breakdown (Priority: P2)
 
-**Goal**: Visual distribution of spending.
+**Goal**: Show spend distribution and toggling between months.
 
-**Independent Test**: ApexChart/Custom Chart renders matching the `categoryDistribution` data.
+**Independent Test**: Distribution chart matches the Top 5 + Other logic; month toggle updates chart.
 
 ### Implementation for User Story 3
 
-- [x] T014 [P] [US3] Create `src/components/dashboard/CategoryBreakdown.vue` using ApexCharts
-- [x] T015 [US3] Implement month-toggling support (Current vs Previous) in `src/stores/analytics.ts` and UI
-- [x] T016 [US3] Add `CategoryBreakdown` to `src/views/DashboardView.vue`
+- [x] T015 [P] [US3] Create `src/components/dashboard/CategoryDistribution.vue` using a high-density text grid with minimalist SVG sparklines; avoid interactive donuts to minimize "chart-junk"
+- [x] T016 [US3] Implement month selection toggle UI in `src/views/DashboardView.vue`
+- [x] T017 [US3] Update `CategoryDistribution` to support historical (normalized) comparison data
 
 ---
 
 ## Phase 6: User Story 4 - Impulse Purchase Simulator (Priority: P2)
 
-**Goal**: Interactive "What-if" scenario tool.
+**Goal**: Interactive "What-if" scenario tool for purchase decisions.
 
-**Independent Test**: Entering $500 shows a predicted grade drop without saving data.
+**Independent Test**: Entering an amount shows projected grade impact without persisting data.
 
 ### Implementation for User Story 4
 
-- [x] T017 [P] [US4] Implement `simulateExpense` action in `src/stores/analytics.ts`
-- [x] T018 [US4] Create `src/components/dashboard/ImpulseSimulator.vue` using @headlessui/vue for modal/overlay
-- [x] T019 [US4] Add trigger for `ImpulseSimulator` in `src/views/DashboardView.vue`
-- [x] T020 [US4] Verify simulator state is transient and resets on close
+- [x] T018 [P] [US4] Create `src/components/dashboard/ImpulseSimulator.vue` using `@headlessui/vue` for modal/overlay
+- [x] T019 [US4] Implement amount input and category selector in simulator
+- [x] T020 [US4] Connect simulator to `simulateImpulse` store action and display projected grade delta
 
 ---
 
 ## Phase N: Polish & Cross-Cutting Concerns
 
-**Purpose**: Consistency and quality refinements.
+**Purpose**: Consistency, performance, and accessibility.
 
-- [x] T021 Apply `font-mono` and `tabular-nums` to all labels in `src/components/dashboard/*`
-- [x] T022 [P] Verify `pb-safe` layout compliance in `src/views/DashboardView.vue`
-- [x] T023 [P] Add unit tests for `simulateExpense` logic and edge cases (e.g. first day of month) in `tests/unit/stores/analytics.spec.ts`
-- [x] T024 Perform mobile responsiveness audit on high-density grid
+- [x] T021 Apply `pb-safe` Tailwind class to main layout container in `src/views/DashboardView.vue`
+- [x] T022 Audit all labels for `font-mono` compliance
+- [x] T023 [P] Add unit tests for `simulateImpulse` logic, normalized comparisons, and transience validation (ensuring simulator state is not leaked between sessions)
+- [x] T024 Perform mobile responsiveness check on high-density grid
 
 ---
 
 ## Dependencies & Execution Order
 
-1. **Phase 1 & 2** (Setup & Analytics) are strictly foundational and block all US implementation.
-2. **User Stories 1 & 2** (Grade & Burn) are P1 and should be implemented first.
-3. **User Story 3** (Categories) can run in parallel with P1 if store logic is stable.
-4. **User Story 4** (Simulator) depends on US1 logic being fully stable in the store.
+### Phase Dependencies
+
+- **Setup (Phase 1)**: No dependencies.
+- **Foundational (Phase 2)**: Depends on Phase 1 logic setup.
+- **User Stories (Phase 3-6)**: Depend on Phase 2 (Analytics Store).
+  - US1 & US2 (P1) should be built first.
+  - US3 & US4 (P2) can be built in parallel once store is stable.
+
+### Implementation Strategy
+
+- **MVP First**: Complete US1 and US2 to provide the core "Vitality" feedback.
+- **Incremental Delivery**: Add Category Breakdown (US3) then Impulse Simulator (US4).
 
 ## Parallel Opportunities
 
-- Store logic (T005, T006) can be written while UI skeletons (T008, T011) are being drafted.
-- Different US components can be developed in parallel once the `useDashboardAnalytics` composable is defined.
-
-## Implementation Strategy
-
-### MVP First (User Story 1 & 2)
-
-1. Complete setup and analytics store for current month.
-2. Build Grade Card and Burn Rate Ring.
-3. **VALIDATE**: Ensure Grade matches current spending velocity.
-
-### Incremental Delivery
-
-1. Add historical comparison (Previous Month).
-2. Add Category Breakdown chart.
-3. Add Impulse Simulator as the "Pro-Tool" final increment.
+- Pure math engine (T004) and Store setup (T006) can start together.
+- Once store getters are defined, UI components (T009, T012, T015) can be developed in parallel by different team members.

@@ -1,50 +1,51 @@
-# Research: Visual Insights & Local Analytics
+# Research: Visual Insights & High-Performance Analytics
 
 **Feature**: 004-visual-insights-dashboard
 **Date**: 2025-12-25
 
-## 1. Custom SVG "Burn vs Pace" Visualization
+## 1. Zero-Latency Analytics Strategy
+
+### Unknown
+
+How to ensure complex aggregations (Burn vs Pace) feel instantaneous on mobile?
 
 ### Decision
 
-Implement a custom SVG component that overlays two progress indicators.
+Implement "Reactive Selective Aggregators" using Pinia getters.
 
-- **Pace (Time)**: A static background or secondary colored line representing `(CurrentDay / TotalDays)`.
-- **Burn (Money)**: A primary colored foreground line representing `(CurrentSpend / MonthlyBudget)`.
-- **Logic**: Use SVG `stroke-dasharray` for rings or simple `rect` widths for linear bars.
-- **Rationale**: Minimal bundle footprint, full control over styling (e.g., color shifting from green to red when Burn > Pace).
+- **Rationale**: Since the database is local (IndexedDB), we can keep the current month's transactions in memory within the store. Getters are cached, ensuring that updating an expense only triggers a re-calc of the affected month.
+- **Alternative**: recalculating on every render (rejected due to battery/performance impact on mobile).
 
-## 2. Local Analytics Store (Pinia)
+## 2. "Burn vs Pace" Visualization
 
-### Decision
+### Unknown
 
-Create `useAnalyticsStore` that consumes `useExpensesStore` and `useBudgetsStore`.
-
-- **Getters**:
-  - `currentMonthSummary`: Aggregates spend, scrooge grade, and burn stats for the active month.
-  - `previousMonthSummary`: Same for the previous month.
-  - `categoryDistribution`: Returns `Array<{ category: string, amount: number, percentage: number }>`.
-- **Actions**:
-  - `simulateExpense(amount, category)`: Returns a virtual `ScroogeIndex` without committing to the DB.
-- **Performance**: Use memoized selectors if spending list grows large (>1000 items).
-
-## 3. High-Density CSS Grid Layout
+Custom SVG vs Chart Library for the dual-metric velocity indicator.
 
 ### Decision
 
-Use a 12-column grid system with Tailwind.
+Custom SVG with `stroke-dasharray`.
 
-- **Grid Pattern**:
-  - Top: Large Grade Card (6 columns) + Burn Rate Ring (6 columns).
-  - Middle: 2x2 Category Stat Grid.
-  - Bottom: Full-width Distribution Chart.
-- **Mobile Safe Areas**: Apply `pb-safe` to the main container to ensure the persistent BottomNav doesn't obscure analytics.
+- **Rationale**: This indicator needs to be extremely lightweight and high-contrast. Overlapping a "Time" arc with a "Spend" arc allows for a "Progress Ring" feel that aligns with health/vitality aesthetics.
+- **Styling**: Adheres to Constitution by using `font-mono` for the central percentage text.
 
-## 4. Charting Library (Hybrid Selection)
+## 3. Trend Line Implementation
+
+### Unknown
+
+Library choice for the month-over-month trend.
 
 ### Decision
 
-For "Trends" (User Story 3/Comparison), use **ApexCharts**.
+**ApexCharts**.
 
-- **Reasoning**: Best balance of performance and mobile features (zoom, touch tooltips).
-- **Fallback**: If trend complexity is low, stick to Custom SVG to maintain the "Lean Dependency" principle.
+- **Rationale**: It handles large datasets (daily snapshots) well and provides mobile-friendly touch interactions (tooltips) out of the box. It will be used for the "Top 3 Categories" and "Total Burn Trend."
+- **Configuration**: Strictly limited to `sparkline` mode or minimal axes to avoid "chart-junk."
+
+## 4. Mobile Safe Area & Density
+
+### Decision
+
+- **Layout**: 12-column CSS Grid.
+- **Safe Area**: Use `padding-bottom: env(safe-area-inset-bottom)` combined with a `pb-safe` Tailwind utility.
+- **Focus**: The Letter Grade (Primary Focal Point) will occupy the top 1/3 of the dashboard.
