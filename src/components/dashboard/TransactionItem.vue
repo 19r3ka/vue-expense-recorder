@@ -8,7 +8,8 @@ import {
   Coffee,
   Leaf,
   Cookie,
-  MoreHorizontal
+  MoreHorizontal,
+  Edit2
 } from 'lucide-vue-next'
 import type { Expense } from '@/schemas/expense.schema'
 import type { FunctionalComponent } from 'vue'
@@ -16,10 +17,13 @@ import { useFormatting } from '@/composables/formatting/useFormattingProvider'
 import { useHealthCorrelation } from '@/composables/health/useHealthCorrelation'
 import { LMap, LTileLayer, LMarker } from '@vue-leaflet/vue-leaflet'
 import L from 'leaflet'
+import { Button } from '@/components/ui/button'
 
 const props = defineProps<{
   expense: Expense
 }>()
+
+const emit = defineEmits(['edit'])
 
 const isOpen = ref(false)
 const { formatCurrency } = useFormatting()
@@ -139,6 +143,21 @@ watch(isOpen, (newVal) => {
     <!-- 3.2 Itemized Support: disclosure pattern -->
     <div v-if="isOpen" class="flex flex-col px-3 pb-3">
       <div class="mb-2 h-px w-full bg-border/50"></div>
+
+      <div class="flex items-center justify-between mb-4 pl-9 pr-2">
+        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-tight"
+          >Transaction Details</span
+        >
+        <Button
+          variant="ghost"
+          size="sm"
+          class="h-7 px-2 text-[10px] font-bold text-primary hover:bg-primary/10"
+          @click.stop="emit('edit', expense)"
+        >
+          <Edit2 class="h-3 w-3 mr-1" />
+          Edit
+        </Button>
+      </div>
 
       <div v-if="isItemized" class="flex flex-col gap-0.5 pl-9 mb-4">
         <div

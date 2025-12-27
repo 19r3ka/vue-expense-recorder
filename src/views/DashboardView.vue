@@ -11,6 +11,8 @@ import { useBudgetsStore } from '@/stores/budgets'
 import { useDashboardAnalytics } from '@/composables/useDashboardAnalytics'
 import { LMap, LTileLayer } from '@vue-leaflet/vue-leaflet'
 import ExpenseMapCluster from '@/components/map/ExpenseMapCluster.vue'
+import ExpenseEditDrawer from '@/components/ledger/ExpenseEditDrawer.vue'
+import type { Expense } from '@/schemas/expense.schema'
 
 const emit = defineEmits(['add-expense'])
 
@@ -19,6 +21,8 @@ const budgetStore = useBudgetsStore()
 const { activeSummary, categoryDistribution, selectedPeriod } = useDashboardAnalytics()
 
 const isSimulatorOpen = ref(false)
+const selectedExpense = ref<Expense | null>(null)
+const isEditDrawerOpen = ref(false)
 const viewMode = ref<'list' | 'map'>('list')
 const mapZoom = ref(12)
 const mapCenter = ref<[number, number]>([0, 0])
@@ -37,6 +41,11 @@ onMounted(async () => {
     }
   }
 })
+
+function handleEditExpense(expense: Expense) {
+  selectedExpense.value = expense
+  isEditDrawerOpen.value = true
+}
 </script>
 
 <template>
@@ -165,7 +174,11 @@ onMounted(async () => {
     <section class="mt-2 pb-20">
       <Transition mode="out-in" name="fade">
         <div v-if="viewMode === 'list' && activeSummary" key="list">
-          <TransactionList :expenses="activeSummary.expenses" @add-expense="emit('add-expense')" />
+          <TransactionList
+            :expenses="activeSummary.expenses"
+            @add-expense="emit('add-expense')"
+            @edit-expense="handleEditExpense"
+          />
         </div>
         <div v-else-if="viewMode === 'map' && activeSummary" key="map" class="px-4 h-[500px]">
           <div
@@ -195,6 +208,11 @@ onMounted(async () => {
 
     <!-- Overlays -->
     <ImpulseSimulator :open="isSimulatorOpen" @close="isSimulatorOpen = false" />
+    <ExpenseEditDrawer
+      :open="isEditDrawerOpen"
+      :expense="selectedExpense"
+      @close="isEditDrawerOpen = false"
+    />
   </div>
 </template>
 

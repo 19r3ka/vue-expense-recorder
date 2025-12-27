@@ -7,7 +7,7 @@ defineProps<{
   expenses: Expense[]
 }>()
 
-defineEmits(['add-expense'])
+defineEmits(['add-expense', 'edit-expense'])
 </script>
 
 <template>
@@ -32,7 +32,12 @@ defineEmits(['add-expense'])
       v-if="expenses && expenses.length > 0"
       class="flex flex-col w-full divide-y divide-border/50"
     >
-      <TransactionItem v-for="expense in expenses" :key="expense.id" :expense="expense" />
+      <TransactionItem
+        v-for="expense in expenses"
+        :key="expense.id"
+        :expense="expense"
+        @edit="$emit('edit-expense', $event)"
+      />
     </div>
     <EmptyState v-else @add-expense="$emit('add-expense')" />
   </div>

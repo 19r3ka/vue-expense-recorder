@@ -2,6 +2,7 @@ import { setActivePinia, createPinia } from 'pinia'
 import { useExpensesStore, calculateExpenseTotal } from '@/stores/expenses'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { db } from '@/db/dexie'
+import type { Expense } from '@/schemas/expense.schema'
 
 // Mock the DB module
 vi.mock('@/db/dexie', () => ({
@@ -9,6 +10,7 @@ vi.mock('@/db/dexie', () => ({
     expenses: {
       add: vi.fn(),
       put: vi.fn(),
+      delete: vi.fn(),
       orderBy: vi.fn().mockReturnThis(),
       reverse: vi.fn().mockReturnThis(),
       toArray: vi.fn().mockResolvedValue([])
@@ -321,6 +323,34 @@ describe('Expenses Store', () => {
       await store.updateExpense(expense)
       expect(store.expenses).toHaveLength(1)
       expect(store.expenses[0].description).toBe('Brand New')
+    })
+  })
+
+  describe('deleteExpense', () => {
+    it('handles database errors during deletion', async () => {
+      const store = useExpensesStore()
+      const id = crypto.randomUUID()
+      vi.mocked(db.expenses.delete).mockRejectedValueOnce(new Error('Delete error'))
+
+      const result = await store.deleteExpense(id)
+
+      expect(result.success).toBe(false)
+      if (!result.success) {
+        expect(result.error.type).toBe('database')
+      }
+    })
+
+    it('removes expense from state on successful deletion', async () => {
+      const store = useExpensesStore()
+      const id = crypto.randomUUID()
+      store.expenses.push({ id, description: 'To be deleted' } as unknown as Expense)
+
+      vi.mocked(db.expenses.delete).mockResolvedValueOnce(undefined)
+
+      const result = await store.deleteExpense(id)
+
+      expect(result.success).toBe(true)
+      expect(store.expenses).toHaveLength(0)
     })
   })
 

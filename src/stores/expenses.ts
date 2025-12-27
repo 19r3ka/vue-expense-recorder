@@ -173,6 +173,22 @@ export const useExpensesStore = defineStore('expenses', () => {
     }
   }
 
+  async function deleteExpense(id: string): Promise<Result<void, AppError>> {
+    state.loading = true
+    state.error = null
+    try {
+      await db.expenses.delete(id)
+      state.expenses = state.expenses.filter((e) => e.id !== id)
+      return ok(undefined)
+    } catch (e) {
+      const error = createDatabaseError('Failed to delete expense', 'delete', e)
+      state.error = error
+      return err(error)
+    } finally {
+      state.loading = false
+    }
+  }
+
   async function addExpenseItem(
     expenseId: string,
     item: Exclude<Expense['items'], undefined>[number]
@@ -220,6 +236,7 @@ export const useExpensesStore = defineStore('expenses', () => {
     fetchExpenses,
     createExpense,
     updateExpense,
+    deleteExpense,
     addExpenseItem,
     removeExpenseItem
   }
