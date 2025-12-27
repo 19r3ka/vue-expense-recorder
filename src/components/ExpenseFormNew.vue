@@ -16,8 +16,9 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { toast } from 'vue-sonner'
-import { Loader2, MapPin, Wand2 } from 'lucide-vue-next'
-import { useGeolocationMap } from '@/composables/useGeolocationMap'
+import { Loader2, MapPin, Wand2, Map as MapIcon } from 'lucide-vue-next'
+import LocationPickerModal from '@/components/map/LocationPickerModal.vue'
+import type { GeoLocation } from '@/types/location'
 
 import { calculateExpenseTotal } from '@/stores/expenses'
 import type { ExpenseItem } from '@/schemas/expense.schema'
@@ -28,7 +29,6 @@ import { useAutoCategorization } from '@/composables/useAutoCategorization'
 const emit = defineEmits(['expense-saved'])
 const { t } = useI18n()
 const store = useExpensesStore()
-const { locate, isLocating, currentPosition, reverseGeocode } = useGeolocationMap()
 const { deriveMainCategory } = useAutoCategorization()
 
 const form = ref({
@@ -37,9 +37,11 @@ const form = ref({
   amount: 0,
   currency: defaultCurrencyCode,
   date: new Date().toISOString(),
-  location: null as { latitude: number; longitude: number; label: string } | null,
+  location: null as GeoLocation | null,
   items: [] as ExpenseItem[]
 })
+
+const isMapModalOpen = ref(false)
 
 const hasItems = computed(() => form.value.items.length > 0)
 
@@ -80,20 +82,9 @@ function handleGenerateDescription() {
   }
 }
 
-async function handleLocate() {
-  locate()
+function handleLocationConfirm(location: GeoLocation) {
+  form.value.location = location
 }
-
-// Watch for position updates and geocode
-watch(currentPosition, async (newPos) => {
-  if (newPos) {
-    const label = await reverseGeocode(newPos.latitude, newPos.longitude)
-    form.value.location = {
-      ...newPos,
-      label
-    }
-  }
-})
 
 async function handleSubmit() {
   const result = await store.createExpense({
@@ -120,22 +111,39 @@ async function handleSubmit() {
     <div class="space-y-2">
       <Label>{{ t('expenseForm.location') }}</Label>
       <div class="flex items-center gap-2">
+        <div class="relative flex-grow">
+          <MapPin class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Input
+            :value="
+              form.location?.label ||
+              (form.location
+                ? `${form.location.latitude.toFixed(4)}, ${form.location.longitude.toFixed(4)}`
+                : '')
+            "
+            readonly
+            placeholder="Select location..."
+            class="pl-10 cursor-pointer bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"
+            @click="isMapModalOpen = true"
+          />
+        </div>
         <Button
           type="button"
           variant="outline"
-          @click="handleLocate"
-          :disabled="isLocating"
-          class="flex-grow justify-start"
+          size="icon"
+          @click="isMapModalOpen = true"
+          class="shrink-0"
         >
-          <Loader2 v-if="isLocating" class="mr-2 h-4 w-4 animate-spin" />
-          <MapPin v-else class="mr-2 h-4 w-4" />
-          {{ form.location?.label || 'Capture Location' }}
+          <MapIcon class="h-4 w-4" />
         </Button>
       </div>
-      <p v-if="form.location" class="text-xs text-slate-500">
-        {{ form.location.latitude.toFixed(4) }}, {{ form.location.longitude.toFixed(4) }}
-      </p>
     </div>
+
+    <LocationPickerModal
+      :is-open="isMapModalOpen"
+      :initial-location="form.location"
+      @close="isMapModalOpen = false"
+      @confirm="handleLocationConfirm"
+    />
 
     <div class="space-y-2">
       <LedgerEntry v-model="form.items" />

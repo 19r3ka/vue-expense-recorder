@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import ScroogeGradeCard from '@/components/dashboard/ScroogeGradeCard.vue'
 import VitalityGrade from '@/components/dashboard/VitalityGrade.vue'
 import BurnRateVisual from '@/components/dashboard/BurnRateVisual.vue'
 import CategoryDistribution from '@/components/dashboard/CategoryDistribution.vue'
 import ImpulseSimulator from '@/components/dashboard/ImpulseSimulator.vue'
 import TransactionList from '@/components/dashboard/TransactionList.vue'
-// Icons for Stats
-import { Calendar, Zap } from 'lucide-vue-next'
-import { ref } from 'vue'
+import { Calendar, Zap, List, Map as MapIcon } from 'lucide-vue-next'
+import { ref, onMounted, computed } from 'vue'
+import { useExpensesStore } from '@/stores/expenses'
+import { useBudgetsStore } from '@/stores/budgets'
+import { useDashboardAnalytics } from '@/composables/useDashboardAnalytics'
+import { LMap, LTileLayer } from '@vue-leaflet/vue-leaflet'
+import ExpenseMapCluster from '@/components/map/ExpenseMapCluster.vue'
 
 const emit = defineEmits(['add-expense'])
 
@@ -16,10 +19,23 @@ const budgetStore = useBudgetsStore()
 const { activeSummary, categoryDistribution, selectedPeriod } = useDashboardAnalytics()
 
 const isSimulatorOpen = ref(false)
+const viewMode = ref<'list' | 'map'>('list')
+const mapZoom = ref(12)
+const mapCenter = ref<[number, number]>([0, 0])
+const ledgerMapRef = ref<{ leafletObject: L.Map } | null>(null)
+const ledgerMapInstance = computed(() => ledgerMapRef.value?.leafletObject || null)
 
-onMounted(() => {
-  store.fetchExpenses()
-  budgetStore.fetchBudgets()
+onMounted(async () => {
+  await store.fetchExpenses()
+  await budgetStore.fetchBudgets()
+
+  // Set initial map center to last expense or current location
+  if (store.expenses.length > 0) {
+    const lastWithLoc = store.expenses.find((e) => e.location)
+    if (lastWithLoc?.location) {
+      mapCenter.value = [lastWithLoc.location.latitude, lastWithLoc.location.longitude]
+    }
+  }
 })
 </script>
 
@@ -61,6 +77,7 @@ onMounted(() => {
         class="relative bg-slate-900/40 rounded-3xl border border-slate-800/50 overflow-hidden shadow-2xl"
       >
         <VitalityGrade
+          v-if="activeSummary"
           :grade="activeSummary.grade"
           :score="activeSummary.score"
           :is-over-pace="activeSummary.isOverPace"
@@ -77,7 +94,7 @@ onMounted(() => {
     </section>
 
     <!-- High-Density Insights Grid -->
-    <section class="px-4 grid grid-cols-12 gap-4">
+    <section v-if="activeSummary" class="px-4 grid grid-cols-12 gap-4">
       <div
         class="col-span-12 sm:col-span-6 bg-slate-900/30 p-4 rounded-2xl border border-slate-800/50"
       >
@@ -113,12 +130,82 @@ onMounted(() => {
       </div>
     </section>
 
-    <!-- Transactions List -->
-    <section class="mt-4">
-      <TransactionList :expenses="activeSummary.expenses" @add-expense="emit('add-expense')" />
+    <!-- Transaction View Toggle -->
+    <section class="px-4 mt-6 flex items-center justify-between">
+      <h3 class="text-[10px] font-bold uppercase tracking-widest text-slate-500 font-mono">
+        Spending Activity
+      </h3>
+      <div class="flex bg-slate-900/80 rounded-xl p-1 border border-slate-800">
+        <button
+          @click="viewMode = 'list'"
+          :class="[
+            'p-2 rounded-lg transition-all',
+            viewMode === 'list'
+              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20'
+              : 'text-slate-500'
+          ]"
+        >
+          <List class="h-4 w-4" />
+        </button>
+        <button
+          @click="viewMode = 'map'"
+          :class="[
+            'p-2 rounded-lg transition-all',
+            viewMode === 'map'
+              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/20'
+              : 'text-slate-500'
+          ]"
+        >
+          <MapIcon class="h-4 w-4" />
+        </button>
+      </div>
+    </section>
+
+    <!-- Transactions List / Map Content -->
+    <section class="mt-2 pb-20">
+      <Transition mode="out-in" name="fade">
+        <div v-if="viewMode === 'list' && activeSummary" key="list">
+          <TransactionList :expenses="activeSummary.expenses" @add-expense="emit('add-expense')" />
+        </div>
+        <div v-else-if="viewMode === 'map' && activeSummary" key="map" class="px-4 h-[500px]">
+          <div
+            class="h-full rounded-2xl overflow-hidden border border-slate-800 shadow-2xl relative z-0"
+          >
+            <l-map
+              ref="ledgerMapRef"
+              v-model:zoom="mapZoom"
+              v-model:center="mapCenter"
+              :use-global-leaflet="false"
+              :options="{ maxZoom: 19 }"
+              class="h-full w-full"
+            >
+              <l-tile-layer
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                layer-type="base"
+                name="OpenStreetMap"
+                :max-zoom="19"
+                @tileerror="() => console.warn('Offline: Map tiles could not be loaded.')"
+              />
+              <ExpenseMapCluster :expenses="activeSummary.expenses" :map="ledgerMapInstance" />
+            </l-map>
+          </div>
+        </div>
+      </Transition>
     </section>
 
     <!-- Overlays -->
     <ImpulseSimulator :open="isSimulatorOpen" @close="isSimulatorOpen = false" />
   </div>
 </template>
+
+<style scoped>
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+</style>

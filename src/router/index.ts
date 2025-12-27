@@ -16,12 +16,17 @@ const router = createRouter({
         {
           path: 'stats',
           name: 'stats',
-          component: () => import('@/views/DashboardView.vue') // Placeholder to same for now or empty view
+          component: () => import('@/views/StatsView.vue')
+        },
+        {
+          path: 'budget',
+          name: 'budget',
+          component: () => import('@/views/BudgetView.vue')
         },
         {
           path: 'settings',
           name: 'settings',
-          component: () => import('@/views/DashboardView.vue') // Placeholder
+          component: () => import('@/views/SettingsView.vue')
         }
       ]
     }

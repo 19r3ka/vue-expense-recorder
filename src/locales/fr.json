@@ -46,7 +46,8 @@
     "housing": "Logement",
     "personal": "Personnel",
     "transportation": "Transport",
-    "utilities": "Utilitaires"
+    "utilities": "Utilitaires",
+    "other": "Autre"
   },
   "errors": {
     "geolocation": {

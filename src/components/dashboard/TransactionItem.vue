@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   Car,
   ShoppingBag,
@@ -14,6 +14,8 @@ import type { Expense } from '@/schemas/expense.schema'
 import type { FunctionalComponent } from 'vue'
 import { useFormatting } from '@/composables/formatting/useFormattingProvider'
 import { useHealthCorrelation } from '@/composables/health/useHealthCorrelation'
+import { LMap, LTileLayer, LMarker } from '@vue-leaflet/vue-leaflet'
+import L from 'leaflet'
 
 const props = defineProps<{
   expense: Expense
@@ -61,6 +63,22 @@ const displayedItems = computed(() => {
 const remainingItemsCount = computed(() => {
   if (!props.expense.items) return 0
   return Math.max(0, props.expense.items.length - 3)
+})
+
+const fixLeafletIcon = () => {
+  // @ts-ignore
+  delete L.Icon.Default.prototype._getIconUrl
+  L.Icon.Default.mergeOptions({
+    iconRetinaUrl: new URL('leaflet/dist/images/marker-icon-2x.png', import.meta.url).href,
+    iconUrl: new URL('leaflet/dist/images/marker-icon.png', import.meta.url).href,
+    shadowUrl: new URL('leaflet/dist/images/marker-shadow.png', import.meta.url).href
+  })
+}
+
+watch(isOpen, (newVal) => {
+  if (newVal && props.expense.location) {
+    fixLeafletIcon()
+  }
 })
 </script>
 
@@ -119,9 +137,10 @@ const remainingItemsCount = computed(() => {
     </div>
 
     <!-- 3.2 Itemized Support: disclosure pattern -->
-    <div v-if="isItemized && isOpen" class="flex flex-col px-3 pb-3">
+    <div v-if="isOpen" class="flex flex-col px-3 pb-3">
       <div class="mb-2 h-px w-full bg-border/50"></div>
-      <div class="flex flex-col gap-0.5 pl-9">
+
+      <div v-if="isItemized" class="flex flex-col gap-0.5 pl-9 mb-4">
         <div
           v-for="item in displayedItems"
           :key="item.id"
@@ -140,12 +159,47 @@ const remainingItemsCount = computed(() => {
             {{ formatCurrency(item.total, expense.currency) }}
           </span>
         </div>
+        <div
+          v-if="remainingItemsCount > 0"
+          class="mt-1 text-[9px] text-muted-foreground font-mono text-right hover:text-primary cursor-pointer transition-colors pr-2"
+        >
+          + {{ remainingItemsCount }} more items
+        </div>
       </div>
-      <div
-        v-if="remainingItemsCount > 0"
-        class="mt-1 text-[9px] text-muted-foreground font-mono text-right hover:text-primary cursor-pointer transition-colors pr-2"
-      >
-        + {{ remainingItemsCount }} more items
+
+      <!-- Static Map Detail -->
+      <div v-if="expense.location" class="pl-9 mt-2">
+        <div
+          class="h-32 w-full rounded-xl overflow-hidden border border-slate-800 shadow-lg relative z-0"
+        >
+          <l-map
+            :zoom="15"
+            :center="[expense.location.latitude, expense.location.longitude]"
+            :use-global-leaflet="false"
+            :options="{
+              dragging: false,
+              zoomControl: false,
+              scrollWheelZoom: false,
+              touchZoom: false,
+              doubleClickZoom: false,
+              maxZoom: 19
+            }"
+            class="h-full w-full grayscale-[0.5] opacity-80"
+          >
+            <l-tile-layer
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              :max-zoom="19"
+              @tileerror="() => console.warn('Offline: Map tiles could not be loaded.')"
+            />
+            <l-marker :lat-lng="[expense.location.latitude, expense.location.longitude]" />
+          </l-map>
+        </div>
+        <p
+          v-if="expense.location.label"
+          class="mt-2 text-[10px] text-muted-foreground leading-tight italic"
+        >
+          {{ expense.location.label }}
+        </p>
       </div>
     </div>
   </div>

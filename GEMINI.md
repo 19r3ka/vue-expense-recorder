@@ -4,25 +4,37 @@ Auto-generated from all feature plans. Last updated: 2025-12-23
 
 ## Active Technologies
 
-- TypeScript 5.4, Vue 3.4 + Pinia (State Management), Tailwind CSS (Grid/Styling), ApexCharts (Trend lines), @headlessui/vue (Simulator interactions) (004-visual-insights-dashboard)
-- IndexedDB via Dexie.js (Current Monthly Data) (004-visual-insights-dashboard)
+- TypeScript 5.4, Vue 3.4 + Pinia (State Management), Tailwind CSS (Grid/Styling), ApexCharts (Trend lines), Headless UI (Simulator interactions)
+- IndexedDB via Dexie.js (Current Monthly Data)
+- Leaflet + Leaflet.markercluster (Maps & Clustering)
 
-- TypeScript 5.4, Vue 3.4 + Pinia (State/Analytics), Tailwind CSS (Grid/Styling), @headlessui/vue (Simulator Modal), Lucide Vue Next (Icons). (004-visual-insights-dashboard)
-- IndexedDB (via Dexie.js) for historical data access. (004-visual-insights-dashboard)
+- TypeScript 5.4, Vue 3.4 + Pinia (State/Analytics), Tailwind CSS (Grid/Styling), Headless UI (Simulator Modal), Lucide Vue Next (Icons).
+- IndexedDB (via Dexie.js) for historical data access.
 
-- TypeScript 5.4, Vue 3.4 + Dexie.js (Storage), Zod (Validation), Pinia (State), Tailwind CSS (Styling), Radix Vue (UI), @headlessui/vue (Pro-Tool UI). (003-granular-ledger)
+- TypeScript 5.4, Vue 3.4 + Dexie.js (Storage), Zod (Validation), Pinia (State), Tailwind CSS (Styling), Radix Vue (UI).
 
-- TypeScript 5.4, Vue 3.5 + Zod, Dexie.js, Pinia, Tailwind CSS, shadcn-vue (002-itemized-expenses)
-- IndexedDB (via Dexie.js) (002-itemized-expenses)
+- TypeScript 5.4, Vue 3.5 + Zod, Dexie.js, Pinia, Tailwind CSS, shadcn-vue
+- IndexedDB (via Dexie.js)
 
-- TypeScript 5.4, Vue 3.4 + Zod (Validation), Dexie.js (IndexedDB), Pinia (State Management), Vue 3.4 (UI) (001-strict-schema-refactor)
+- TypeScript 5.4, Vue 3.4 + Zod (Validation), Dexie.js (IndexedDB), Pinia (State Management), Vue 3.4 (UI)
 
 ## Project Structure
 
 ```text
 src/
-tests/
+  views/
+    DashboardView.vue
+    BudgetView.vue
+    StatsView.vue
+    SettingsView.vue
 ```
+
+## Routes
+
+- `/`: Dashboard (Ledger)
+- `/stats`: Statistics & Analytics (Placeholder)
+- `/budget`: Budgeting (Placeholder)
+- `/settings`: Settings (Placeholder)
 
 ## Commands
 
@@ -34,11 +46,11 @@ TypeScript 5.4, Vue 3.4: Follow standard conventions
 
 ## Recent Changes
 
+- 005-expense-geo-map: Added TypeScript 5.4, Vue 3.4 + `leaflet`, `leaflet.markercluster`, `@vue-leaflet/vue-leaflet`, `dexie`, `pinia`
+
 - 004-visual-insights-dashboard: Added TypeScript 5.4, Vue 3.4 + Pinia (State Management), Tailwind CSS (Grid/Styling), ApexCharts (Trend lines), @headlessui/vue (Simulator interactions)
 
 - 004-visual-insights-dashboard: Added TypeScript 5.4, Vue 3.4 + Pinia (State/Analytics), Tailwind CSS (Grid/Styling), @headlessui/vue (Simulator Modal), Lucide Vue Next (Icons).
-
-- 003-granular-ledger: Added TypeScript 5.4, Vue 3.4 + Dexie.js (Storage), Zod (Validation), Pinia (State), Tailwind CSS (Styling), Radix Vue (UI), @headlessui/vue (Pro-Tool UI).
 
 <!-- MANUAL ADDITIONS START -->
 <!-- MANUAL ADDITIONS END -->

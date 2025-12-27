@@ -38,6 +38,12 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     }
   })
 
+  const activeSummary = computed(() => {
+    return selectedPeriod.value === 'current'
+      ? currentMonthSummary.value
+      : previousMonthSummary.value
+  })
+
   const categoryDistribution = computed(() => {
     const now = new Date()
     const referenceDate = selectedPeriod.value === 'current' ? now : subMonths(now, 1)
@@ -103,6 +109,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     selectedPeriod,
     currentMonthSummary,
     previousMonthSummary,
+    activeSummary,
     categoryDistribution,
     simulateImpulse
   }

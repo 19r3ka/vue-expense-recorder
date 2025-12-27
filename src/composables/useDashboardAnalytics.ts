@@ -17,6 +17,6 @@ export function useDashboardAnalytics() {
     activeSummary,
     categoryDistribution,
     selectedPeriod,
-    simulateExpense: analyticsStore.simulateExpense
+    simulateImpulse: analyticsStore.simulateImpulse
   }
 }

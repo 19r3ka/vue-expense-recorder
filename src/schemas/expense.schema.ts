@@ -24,10 +24,10 @@ export const CurrencyCodeSchema = z
 
 // --- Sub-Entities ---
 
-export const LocationSchema = z.object({
+export const GeoLocationSchema = z.object({
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
-  label: z.string().default('')
+  label: z.string().optional()
 })
 
 export const ExpenseItemSchema = z
@@ -66,7 +66,7 @@ export const ExpenseSchema = z
     category: CategorySchema,
     date: z.string().datetime(),
     items: z.array(ExpenseItemSchema).min(1, 'At least one line item is required'),
-    location: LocationSchema.optional(),
+    location: GeoLocationSchema.optional(),
     merchant: z.string().optional(),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime()

@@ -177,6 +177,44 @@ describe('Expenses Store', () => {
         expect(store.expenses[0].description).toBe('Test')
       }
     })
+
+    it('saves valid data with location', async () => {
+      const store = useExpensesStore()
+      const validData = {
+        id: crypto.randomUUID(),
+        userId: 'u1',
+        description: 'Test Map',
+        amount: 10,
+        currency: 'USD',
+        category: 'Food',
+        date: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        location: {
+          latitude: 40.7128,
+          longitude: -74.006,
+          label: 'New York'
+        },
+        items: [
+          {
+            id: crypto.randomUUID(),
+            description: 'Item 1',
+            category: 'Food',
+            quantity: 1,
+            unitPrice: 10,
+            total: 10
+          }
+        ]
+      }
+      vi.mocked(db.expenses.add).mockResolvedValueOnce(validData.id)
+
+      const result = await store.createExpense(validData)
+
+      expect(result.success).toBe(true)
+      if (result.success) {
+        expect(store.expenses[0].location?.label).toBe('New York')
+      }
+    })
   })
 
   describe('updateExpense', () => {
