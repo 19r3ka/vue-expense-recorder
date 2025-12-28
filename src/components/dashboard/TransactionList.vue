@@ -7,7 +7,7 @@ defineProps<{
   expenses: Expense[]
 }>()
 
-defineEmits(['add-expense', 'edit-expense'])
+defineEmits(['add-expense', 'edit-expense', 'focus-expense'])
 </script>
 
 <template>
@@ -37,6 +37,7 @@ defineEmits(['add-expense', 'edit-expense'])
         :key="expense.id"
         :expense="expense"
         @edit="$emit('edit-expense', $event)"
+        @focus="$emit('focus-expense', $event)"
       />
     </div>
     <EmptyState v-else @add-expense="$emit('add-expense')" />

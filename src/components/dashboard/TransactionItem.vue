@@ -23,7 +23,7 @@ const props = defineProps<{
   expense: Expense
 }>()
 
-const emit = defineEmits(['edit'])
+const emit = defineEmits(['edit', 'focus'])
 
 const isOpen = ref(false)
 const { formatCurrency } = useFormatting()
@@ -189,8 +189,13 @@ watch(isOpen, (newVal) => {
       <!-- Static Map Detail -->
       <div v-if="expense.location" class="pl-9 mt-2">
         <div
-          class="h-32 w-full rounded-xl overflow-hidden border border-slate-800 shadow-lg relative z-0"
+          class="h-32 w-full rounded-xl overflow-hidden border border-slate-800 shadow-lg relative z-0 cursor-pointer hover:border-primary/50 transition-colors group/map"
+          @click.stop="emit('focus', expense)"
+          title="View on main map"
         >
+          <div
+            class="absolute inset-0 bg-black/10 group-hover/map:bg-transparent transition-colors z-10 pointer-events-none"
+          />
           <l-map
             :zoom="15"
             :center="[expense.location.latitude, expense.location.longitude]"

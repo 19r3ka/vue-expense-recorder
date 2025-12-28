@@ -5,12 +5,14 @@ import CategoryDistribution from '@/components/dashboard/CategoryDistribution.vu
 import ImpulseSimulator from '@/components/dashboard/ImpulseSimulator.vue'
 import TransactionList from '@/components/dashboard/TransactionList.vue'
 import { Calendar, Zap, List, Map as MapIcon } from 'lucide-vue-next'
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch, nextTick } from 'vue'
 import { useExpensesStore } from '@/stores/expenses'
 import { useBudgetsStore } from '@/stores/budgets'
 import { useDashboardAnalytics } from '@/composables/useDashboardAnalytics'
 import { LMap, LTileLayer } from '@vue-leaflet/vue-leaflet'
 import type { Map as LeafletMap } from 'leaflet'
+import L from 'leaflet'
+import { useDebounceFn } from '@vueuse/core'
 import ExpenseMapCluster from '@/components/map/ExpenseMapCluster.vue'
 import ExpenseEditDrawer from '@/components/ledger/ExpenseEditDrawer.vue'
 import type { Expense } from '@/schemas/expense.schema'
@@ -36,19 +38,74 @@ const ledgerMapInstance = computed(() => {
   if (!ledgerMapRef.value) return null
   return ledgerMapRef.value.leafletObject as LeafletMap | null
 })
+const isUserInteracting = ref(false)
+
+const fitMapToExpenses = useDebounceFn(() => {
+  // Don't auto-fit if the user is currently interacting or if the map isn't visible
+  if (isUserInteracting.value || !ledgerMapInstance.value) return
+
+  const expensesWithLoc = (activeSummary.value?.expenses || []).filter(
+    (e): e is Expense & { location: NonNullable<Expense['location']> } => !!e.location
+  )
+
+  if (expensesWithLoc.length === 0) {
+    // Optional: Reset to default view or user location if needed.
+    // For now, we leave it as is to avoid jarring jumps to 0,0.
+    return
+  }
+
+  if (expensesWithLoc.length === 1) {
+    const loc = expensesWithLoc[0].location!
+    ledgerMapInstance.value.flyTo([loc.latitude, loc.longitude], 16, {
+      duration: 1.5,
+      easeLinearity: 0.25
+    })
+    return
+  }
+
+  const bounds = L.latLngBounds(
+    expensesWithLoc.map((e) => [e.location!.latitude, e.location!.longitude])
+  )
+  ledgerMapInstance.value.fitBounds(bounds, {
+    padding: [50, 50],
+    maxZoom: 16,
+    animate: true,
+    duration: 1.0
+  })
+}, 200)
+
+watch(
+  () => activeSummary.value?.expenses,
+  (newExpenses) => {
+    // Only auto-fit if we are in map mode.
+    // If we are in list mode, the map isn't mounted (v-if), so we can't fit.
+    if (viewMode.value === 'map' && newExpenses) {
+      nextTick(() => {
+        fitMapToExpenses()
+      })
+    }
+  },
+  { deep: true, immediate: false }
+)
+
+// Also trigger when switching to map mode
+watch(viewMode, (newMode) => {
+  if (newMode === 'map') {
+    nextTick(() => {
+      // Need a slight delay for the map to initialize its size
+      setTimeout(() => {
+        fitMapToExpenses()
+      }, 300)
+    })
+  }
+})
 
 onMounted(async () => {
   await store.fetchExpenses()
   await budgetStore.fetchBudgets()
   await draftsStore.fetchDrafts()
 
-  // Set initial map center to last expense or current location
-  if (store.expenses.length > 0) {
-    const lastWithLoc = store.expenses.find((e) => e.location)
-    if (lastWithLoc?.location) {
-      mapCenter.value = [lastWithLoc.location.latitude, lastWithLoc.location.longitude]
-    }
-  }
+  // Initial center setup is handled by fitMapToExpenses when switching to map or if map is default (it's not)
 })
 
 function handleEditExpense(expense: Expense) {
@@ -58,6 +115,36 @@ function handleEditExpense(expense: Expense) {
 
 function handleSelectDraft(draft: DraftReceipt) {
   emit('add-expense', draft)
+}
+
+function handleFocusExpense(expense: Expense) {
+  if (!expense.location) return
+
+  viewMode.value = 'map'
+  nextTick(() => {
+    // Wait for map to mount
+    setTimeout(() => {
+      if (ledgerMapInstance.value) {
+        ledgerMapInstance.value.flyTo([expense.location.latitude, expense.location.longitude], 16, {
+          duration: 1.5
+        })
+      }
+    }, 300)
+  })
+}
+
+let interactionTimeout: ReturnType<typeof setTimeout>
+
+function onInteractionStart() {
+  clearTimeout(interactionTimeout)
+  isUserInteracting.value = true
+}
+
+function onInteractionEnd() {
+  clearTimeout(interactionTimeout)
+  interactionTimeout = setTimeout(() => {
+    isUserInteracting.value = false
+  }, 1000)
 }
 </script>
 
@@ -196,6 +283,7 @@ function handleSelectDraft(draft: DraftReceipt) {
             :expenses="activeSummary.expenses"
             @add-expense="emit('add-expense')"
             @edit-expense="handleEditExpense"
+            @focus-expense="handleFocusExpense"
           />
         </div>
         <div v-else-if="viewMode === 'map' && activeSummary" key="map" class="px-4 h-[500px]">
@@ -209,6 +297,10 @@ function handleSelectDraft(draft: DraftReceipt) {
               :use-global-leaflet="false"
               :options="{ maxZoom: 19 }"
               class="h-full w-full"
+              @movestart="onInteractionStart"
+              @zoomstart="onInteractionStart"
+              @moveend="onInteractionEnd"
+              @zoomend="onInteractionEnd"
             >
               <l-tile-layer
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
