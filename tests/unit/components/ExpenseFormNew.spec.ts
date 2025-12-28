@@ -79,7 +79,7 @@ describe('ExpenseFormNew.vue', () => {
     vi.clearAllMocks()
   })
 
-  it('does not overwrite manually entered amount when items change', async () => {
+  it('overwrites manually entered amount with item sum in manual mode', async () => {
     const wrapper = mount(ExpenseFormNew, {
       global: {
         plugins: [i18n],
@@ -88,8 +88,6 @@ describe('ExpenseFormNew.vue', () => {
           LocationPickerModal: true,
           CameraCapture: true,
           OCRStatusIndicator: true
-          // We need to NOT stub UI components if we want to find by ID easily or use setValue
-          // or we can stub them but ensure they render the underlying input
         }
       }
     })
@@ -102,6 +100,45 @@ describe('ExpenseFormNew.vue', () => {
       { id: '1', description: 'Item 1', total: 50, category: 'Food' }
     ])
 
+    // In Manual Mode, item sum dictates total
+    expect((wrapper.find('#amount').element as HTMLInputElement).value).toBe('50')
+  })
+
+  it('does not overwrite total in OCR mode when items change', async () => {
+    const wrapper = mount(ExpenseFormNew, {
+      props: {
+        initialDraft: {
+          id: 'd1',
+          receiptImageId: 'img1',
+          status: 'ready',
+          createdAt: new Date().toISOString(),
+          ocrData: {
+            amount: 100,
+            lineItems: []
+          }
+        }
+      },
+      global: {
+        plugins: [i18n],
+        stubs: {
+          LedgerEntry: true,
+          LocationPickerModal: true,
+          CameraCapture: true,
+          OCRStatusIndicator: true
+        }
+      }
+    })
+
+    // Wait for onMounted / watcher
+    await wrapper.vm.$nextTick()
+    await new Promise((r) => setTimeout(r, 10))
+
+    const ledgerEntry = wrapper.findComponent({ name: 'LedgerEntry' })
+    await ledgerEntry.vm.$emit('update:modelValue', [
+      { id: '1', description: 'Item 1', total: 50, category: 'Food' }
+    ])
+
+    // In OCR Mode, total should remain 100 (from OCR)
     expect((wrapper.find('#amount').element as HTMLInputElement).value).toBe('100')
   })
 
