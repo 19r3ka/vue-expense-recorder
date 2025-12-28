@@ -22,8 +22,8 @@ const emit = defineEmits(['close'])
 
 const analyticsStore = useAnalyticsStore()
 
-const amount = ref<number | null>(null)
-const selectedCategory = ref<Category>(Category.Other)
+const amount = ref<number | undefined>(undefined)
+const selectedCategory = ref<Category | 'All'>('All')
 
 const simulation = computed(() => {
   if (!amount.value || amount.value <= 0) return null
@@ -38,7 +38,7 @@ const getGradeColor = (grade: string) => {
 }
 
 function handleClose() {
-  amount.value = null
+  amount.value = undefined
   emit('close')
 }
 </script>

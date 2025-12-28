@@ -72,7 +72,7 @@ describe('LedgerEntry.vue', () => {
     expect(payload).toHaveLength(0)
   })
 
-  it('updates total when quantity or price changes', async () => {
+  it('updates unitPrice when total changes', async () => {
     const items = [
       { id: '1', description: 'Test', category: 'Other', quantity: 1, unitPrice: 10, total: 10 }
     ] as unknown as ExpenseItem[]
@@ -81,13 +81,14 @@ describe('LedgerEntry.vue', () => {
       global: { plugins: [i18n], stubs: { Combobox: true, TransitionRoot: true } }
     })
 
-    const inputs = wrapper.findAll('input[type="number"]')
-    await inputs[0].setValue(2) // Qty
-    await inputs[0].trigger('input')
+    const totalInput = wrapper.find('input[type="number"]')
+    await totalInput.setValue(20)
+    await totalInput.trigger('input')
 
     const emitted = wrapper.emitted('update:modelValue')
     const lastEmitted = emitted![emitted!.length - 1][0] as ExpenseItem[]
     expect(lastEmitted[0].total).toBe(20)
+    expect(lastEmitted[0].unitPrice).toBe(20)
   })
 
   it('predicts category on description blur', async () => {

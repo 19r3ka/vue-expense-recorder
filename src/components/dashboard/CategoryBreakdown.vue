@@ -109,7 +109,7 @@ const series = computed(() => props.distribution.map((d) => d.amount))
     </CardHeader>
     <CardContent>
       <div v-if="distribution.length > 0" class="min-h-[250px]">
-        <VueApexCharts type="donut" width="100%" :options="chartOptions" :series="series" />
+        <VueApexCharts type="donut" width="100%" :options="chartOptions as any" :series="series" />
       </div>
       <div
         v-else

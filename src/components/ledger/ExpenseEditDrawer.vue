@@ -24,6 +24,11 @@ import LocationPickerModal from '@/components/map/LocationPickerModal.vue'
 import type { GeoLocation } from '@/types/location'
 import { useAutoCategorization } from '@/composables/useAutoCategorization'
 import { calculateExpenseTotal } from '@/stores/expenses'
+import CameraCapture from '@/components/ui/CameraCapture.vue'
+import type { ReceiptImageMetadata } from '@/schemas/receipt.schema'
+import { db } from '@/db/dexie'
+import { useOCR } from '@/composables/useOCR'
+import OCRStatusIndicator from '@/components/ui/OCRStatusIndicator.vue'
 
 const props = defineProps<{
   expense: Expense | null
@@ -35,10 +40,29 @@ const emit = defineEmits(['close'])
 const { t } = useI18n()
 const store = useExpensesStore()
 const { deriveMainCategory } = useAutoCategorization()
+const { scanImage, isScanning, progress, status: ocrStatus } = useOCR()
 
-const editedExpense = ref<Partial<Expense>>({})
+const createEmptyExpense = (): Expense => ({
+  id: '',
+  userId: '',
+  description: '',
+  amount: 0,
+  currency: 'USD',
+  category: 'Other',
+  date: new Date().toISOString(),
+  items: [],
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString()
+})
+
+const editedExpense = ref<Expense>(createEmptyExpense())
 const isMapModalOpen = ref(false)
 const showDeleteConfirm = ref(false)
+
+// Receipt refs
+const receiptPreviewUrl = ref<string | null>(null)
+const newReceiptBlob = ref<Blob | null>(null)
+const newReceiptMetadata = ref<ReceiptImageMetadata | null>(null)
 
 const categoryItems = computed(() =>
   Object.keys(Category).map((category) => ({
@@ -51,9 +75,30 @@ const isItemized = computed(() => (editedExpense.value.items?.length ?? 0) > 0)
 
 watch(
   () => props.expense,
-  (newExpense) => {
+  async (newExpense) => {
     if (newExpense) {
-      editedExpense.value = JSON.parse(JSON.stringify(newExpense))
+      editedExpense.value = {
+        ...JSON.parse(JSON.stringify(newExpense)),
+        items: newExpense.items || []
+      }
+
+      // Cleanup previous URL
+      if (receiptPreviewUrl.value) URL.revokeObjectURL(receiptPreviewUrl.value)
+      receiptPreviewUrl.value = null
+      newReceiptBlob.value = null
+      newReceiptMetadata.value = null
+
+      // Load existing receipt if any
+      if (newExpense.receiptImageId) {
+        try {
+          const receipt = await db.receipts.get(newExpense.receiptImageId)
+          if (receipt) {
+            receiptPreviewUrl.value = URL.createObjectURL(receipt.blob)
+          }
+        } catch (e) {
+          console.error('Failed to load receipt:', e)
+        }
+      }
     }
   },
   { immediate: true }
@@ -71,8 +116,58 @@ watch(
   { deep: true }
 )
 
+// Receipt Handlers
+async function handleReceiptCapture(data: { blob: Blob; metadata: ReceiptImageMetadata }) {
+  newReceiptBlob.value = data.blob
+  newReceiptMetadata.value = data.metadata
+  editedExpense.value.receiptImageId = data.metadata.id
+
+  if (receiptPreviewUrl.value) URL.revokeObjectURL(receiptPreviewUrl.value)
+  receiptPreviewUrl.value = URL.createObjectURL(data.blob)
+
+  toast.success('Receipt attached. Starting OCR...')
+
+  // Trigger OCR
+  const ocrResult = await scanImage(data.blob)
+  if (ocrResult) {
+    if (ocrResult.amount && (editedExpense.value.amount === 0 || !editedExpense.value.amount)) {
+      editedExpense.value.amount = ocrResult.amount
+      toast.success(`OCR updated amount: ${ocrResult.amount}`)
+    }
+    if (ocrResult.merchant && !editedExpense.value.description) {
+      editedExpense.value.description = ocrResult.merchant
+      toast.success(`OCR updated merchant: ${ocrResult.merchant}`)
+    }
+  }
+}
+
+function handleReceiptError(message: string) {
+  toast.error(message)
+}
+
+async function removeReceipt() {
+  if (receiptPreviewUrl.value) URL.revokeObjectURL(receiptPreviewUrl.value)
+  receiptPreviewUrl.value = null
+
+  // If it was a newly captured one, clear it
+  newReceiptBlob.value = null
+  newReceiptMetadata.value = null
+
+  // Clear the ID so it's removed from the expense on save
+  editedExpense.value.receiptImageId = undefined
+}
+
 async function handleSave() {
   if (!editedExpense.value.id) return
+
+  // Save new receipt if any
+  if (newReceiptBlob.value && newReceiptMetadata.value) {
+    const receiptResult = await store.uploadReceipt(newReceiptBlob.value, newReceiptMetadata.value)
+    if (!receiptResult.success) {
+      toast.error('Failed to save receipt image: ' + receiptResult.error.message)
+      return
+    }
+  }
 
   const result = await store.updateExpense(editedExpense.value as Expense)
   if (result.success) {
@@ -141,6 +236,41 @@ function handleLocationConfirm(location: GeoLocation) {
               </div>
 
               <div v-if="editedExpense" class="space-y-6">
+                <!-- Receipt -->
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between">
+                    <Label class="text-[10px] uppercase font-bold text-slate-500">Receipt</Label>
+                    <OCRStatusIndicator
+                      :is-scanning="isScanning"
+                      :progress="progress"
+                      :status="ocrStatus"
+                    />
+                  </div>
+                  <div
+                    v-if="receiptPreviewUrl"
+                    class="relative rounded-xl border border-slate-800 overflow-hidden group"
+                  >
+                    <img
+                      :src="receiptPreviewUrl"
+                      alt="Receipt Preview"
+                      class="w-full h-40 object-cover"
+                    />
+                    <div
+                      class="absolute inset-0 bg-slate-950/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                    >
+                      <Button type="button" variant="destructive" size="sm" @click="removeReceipt">
+                        <X class="h-4 w-4 mr-2" />
+                        Remove
+                      </Button>
+                    </div>
+                  </div>
+                  <CameraCapture
+                    v-else
+                    @capture="handleReceiptCapture"
+                    @error="handleReceiptError"
+                  />
+                </div>
+
                 <!-- Basic Info -->
                 <div class="space-y-4">
                   <div class="space-y-1.5">

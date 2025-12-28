@@ -6,11 +6,53 @@ import NewExpenseForm from '@/components/ExpenseFormNew.vue'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { createFormattingProvider } from '@/composables/formatting/useFormattingProvider'
+import type { DraftReceipt, ReceiptImageMetadata } from '@/schemas/receipt.schema'
+import { useOCR } from '@/composables/useOCR'
+import { useDraftsStore } from '@/stores/drafts'
+import { toast } from 'vue-sonner'
 
 // Initialize the formatting provider for all children
 createFormattingProvider()
 
 const isAddingExpense = ref(false)
+const activeDraft = ref<DraftReceipt | null>(null)
+
+const { scanImage } = useOCR()
+const draftsStore = useDraftsStore()
+
+function handleAddExpense(draft?: DraftReceipt) {
+  activeDraft.value = draft || null
+  isAddingExpense.value = true
+}
+
+async function handleQuickScan(data: { blob: Blob; metadata: ReceiptImageMetadata }) {
+  const result = await draftsStore.saveDraft(data.blob, data.metadata)
+  if (result.success) {
+    toast.success('Receipt captured! Processing in background...')
+
+    // Trigger OCR in background
+    const ocrResult = await scanImage(data.blob)
+    if (ocrResult) {
+      await draftsStore.updateDraftStatus(result.data.id, 'ready', ocrResult)
+      toast.success('OCR Processing complete!')
+    } else {
+      await draftsStore.updateDraftStatus(result.data.id, 'error')
+      toast.error('OCR failed, but receipt is saved.')
+    }
+  } else {
+    toast.error('Failed to save receipt.')
+  }
+}
+
+function handleExpenseSaved() {
+  isAddingExpense.value = false
+  activeDraft.value = null
+}
+
+function handleCancel() {
+  isAddingExpense.value = false
+  activeDraft.value = null
+}
 </script>
 
 <template>
@@ -24,13 +66,13 @@ const isAddingExpense = ref(false)
     <main class="w-full max-w-lg mx-auto pb-32">
       <router-view v-slot="{ Component }">
         <transition name="fade" mode="out-in">
-          <component :is="Component" @add-expense="isAddingExpense = true" />
+          <component :is="Component" @add-expense="handleAddExpense" />
         </transition>
       </router-view>
     </main>
 
     <!-- 3.1 The Action Zone: Fixed footer with centered FAB -->
-    <BottomNav @add-expense="isAddingExpense = true" />
+    <BottomNav @add-expense="handleAddExpense" @quick-scan="handleQuickScan" />
 
     <!-- Add Expense Modal (Action Zone / FAB target) -->
     <div
@@ -42,13 +84,9 @@ const isAddingExpense = ref(false)
           <CardTitle class="text-2xl font-bold">New Expense</CardTitle>
           <CardDescription>Keep track of your spending habits.</CardDescription>
         </CardHeader>
-        <CardContent class="pt-4">
-          <NewExpenseForm @expense-saved="isAddingExpense = false" />
-          <Button
-            variant="ghost"
-            class="w-full mt-2 text-muted-foreground"
-            @click="isAddingExpense = false"
-          >
+        <CardContent class="pt-4 max-h-[80vh] overflow-y-auto">
+          <NewExpenseForm :initial-draft="activeDraft" @expense-saved="handleExpenseSaved" />
+          <Button variant="ghost" class="w-full mt-2 text-muted-foreground" @click="handleCancel">
             Cancel
           </Button>
         </CardContent>

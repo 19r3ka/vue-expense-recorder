@@ -68,6 +68,7 @@ export const ExpenseSchema = z
     items: z.array(ExpenseItemSchema).min(1, 'At least one line item is required'),
     location: GeoLocationSchema.optional(),
     merchant: z.string().optional(),
+    receiptImageId: z.string().uuid().optional(),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime()
   })

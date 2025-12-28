@@ -10,14 +10,19 @@ import { useExpensesStore } from '@/stores/expenses'
 import { useBudgetsStore } from '@/stores/budgets'
 import { useDashboardAnalytics } from '@/composables/useDashboardAnalytics'
 import { LMap, LTileLayer } from '@vue-leaflet/vue-leaflet'
+import type { Map as LeafletMap } from 'leaflet'
 import ExpenseMapCluster from '@/components/map/ExpenseMapCluster.vue'
 import ExpenseEditDrawer from '@/components/ledger/ExpenseEditDrawer.vue'
 import type { Expense } from '@/schemas/expense.schema'
+import DraftsQueue from '@/components/dashboard/DraftsQueue.vue'
+import { useDraftsStore } from '@/stores/drafts'
+import type { DraftReceipt } from '@/schemas/receipt.schema'
 
 const emit = defineEmits(['add-expense'])
 
 const store = useExpensesStore()
 const budgetStore = useBudgetsStore()
+const draftsStore = useDraftsStore()
 const { activeSummary, categoryDistribution, selectedPeriod } = useDashboardAnalytics()
 
 const isSimulatorOpen = ref(false)
@@ -26,12 +31,16 @@ const isEditDrawerOpen = ref(false)
 const viewMode = ref<'list' | 'map'>('list')
 const mapZoom = ref(12)
 const mapCenter = ref<[number, number]>([0, 0])
-const ledgerMapRef = ref<{ leafletObject: L.Map } | null>(null)
-const ledgerMapInstance = computed(() => ledgerMapRef.value?.leafletObject || null)
+const ledgerMapRef = ref<InstanceType<typeof LMap> | null>(null)
+const ledgerMapInstance = computed(() => {
+  if (!ledgerMapRef.value) return null
+  return ledgerMapRef.value.leafletObject as LeafletMap | null
+})
 
 onMounted(async () => {
   await store.fetchExpenses()
   await budgetStore.fetchBudgets()
+  await draftsStore.fetchDrafts()
 
   // Set initial map center to last expense or current location
   if (store.expenses.length > 0) {
@@ -45,6 +54,10 @@ onMounted(async () => {
 function handleEditExpense(expense: Expense) {
   selectedExpense.value = expense
   isEditDrawerOpen.value = true
+}
+
+function handleSelectDraft(draft: DraftReceipt) {
+  emit('add-expense', draft)
 }
 </script>
 
@@ -78,6 +91,11 @@ function handleEditExpense(expense: Expense) {
           Previous
         </button>
       </div>
+    </section>
+
+    <!-- Drafts Queue (Hidden if empty) -->
+    <section class="px-4 mt-2">
+      <DraftsQueue @select="handleSelectDraft" />
     </section>
 
     <!-- Main Vitality Area (Focal Point) -->

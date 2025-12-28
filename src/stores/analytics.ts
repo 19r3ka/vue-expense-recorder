@@ -71,7 +71,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
     return [...top5, { name: 'Other', amount: otherAmount }]
   })
 
-  function simulateImpulse(amount: number, category: Category) {
+  function simulateImpulse(amount: number, category: Category | 'All') {
     const now = new Date()
     const start = startOfMonth(now)
     const end = endOfMonth(now)
@@ -84,7 +84,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
       {
         id: 'simulated',
         amount,
-        category,
+        category: category === 'All' ? 'Other' : category,
         date: now.toISOString(),
         items: [],
         description: 'Simulated Purchase',

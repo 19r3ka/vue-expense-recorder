@@ -1,7 +1,13 @@
 import { computed, reactive } from 'vue'
 import { defineStore } from 'pinia'
 import { db } from '@/db/dexie'
-import { ExpenseSchema, type Expense, CategorySchema } from '@/schemas/expense.schema'
+import {
+  ExpenseSchema,
+  type Expense,
+  CategorySchema,
+  type Category
+} from '@/schemas/expense.schema'
+import type { ReceiptImageMetadata } from '@/schemas/receipt.schema'
 import { ok, err, type Result } from '@/utils/result'
 import { createValidationError, createDatabaseError, type AppError } from '@/errors/AppErrors'
 
@@ -76,6 +82,8 @@ export const useExpensesStore = defineStore('expenses', () => {
         category,
         date: (typeof partial.date === 'string' ? partial.date : '') || new Date().toISOString(),
         items,
+        receiptImageId:
+          typeof partial.receiptImageId === 'string' ? partial.receiptImageId : undefined,
         createdAt:
           (typeof partial.createdAt === 'string' ? partial.createdAt : '') ||
           new Date().toISOString(),
@@ -177,6 +185,12 @@ export const useExpensesStore = defineStore('expenses', () => {
     state.loading = true
     state.error = null
     try {
+      const expense = state.expenses.find((e) => e.id === id)
+      if (expense?.receiptImageId) {
+        // Cascade delete: remove associated receipt
+        await db.receipts.delete(expense.receiptImageId)
+      }
+
       await db.expenses.delete(id)
       state.expenses = state.expenses.filter((e) => e.id !== id)
       return ok(undefined)
@@ -229,6 +243,27 @@ export const useExpensesStore = defineStore('expenses', () => {
     return updateExpense(updatedExpense)
   }
 
+  async function uploadReceipt(
+    blob: Blob,
+    metadata: ReceiptImageMetadata
+  ): Promise<Result<void, AppError>> {
+    try {
+      await db.receipts.add({ ...metadata, blob })
+      return ok(undefined)
+    } catch (e) {
+      return err(createDatabaseError('Failed to save receipt image', 'write', e))
+    }
+  }
+
+  async function deleteReceipt(receiptId: string): Promise<Result<void, AppError>> {
+    try {
+      await db.receipts.delete(receiptId)
+      return ok(undefined)
+    } catch (e) {
+      return err(createDatabaseError('Failed to delete receipt image', 'delete', e))
+    }
+  }
+
   return {
     expenses,
     isLoading,
@@ -238,7 +273,9 @@ export const useExpensesStore = defineStore('expenses', () => {
     updateExpense,
     deleteExpense,
     addExpenseItem,
-    removeExpenseItem
+    removeExpenseItem,
+    uploadReceipt,
+    deleteReceipt
   }
 })
 

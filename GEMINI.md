@@ -50,7 +50,5 @@ TypeScript 5.4, Vue 3.4: Follow standard conventions
 
 - 004-visual-insights-dashboard: Added TypeScript 5.4, Vue 3.4 + Pinia (State Management), Tailwind CSS (Grid/Styling), ApexCharts (Trend lines), @headlessui/vue (Simulator interactions)
 
-- 004-visual-insights-dashboard: Added TypeScript 5.4, Vue 3.4 + Pinia (State/Analytics), Tailwind CSS (Grid/Styling), @headlessui/vue (Simulator Modal), Lucide Vue Next (Icons).
-
 <!-- MANUAL ADDITIONS START -->
 <!-- MANUAL ADDITIONS END -->

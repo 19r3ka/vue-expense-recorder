@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useExpensesStore } from '@/stores/expenses'
+import { useExpensesStore, calculateExpenseTotal } from '@/stores/expenses'
+import { useDraftsStore } from '@/stores/drafts'
 import { Category } from '@/data/categories'
 import { currencyCodes, defaultCurrencyCode } from '@/data/currencies'
 import { toCamelCase, generateDescriptionFromItems } from '@/utils/stringUtils'
@@ -16,20 +17,29 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { toast } from 'vue-sonner'
-import { Loader2, MapPin, Wand2, Map as MapIcon } from 'lucide-vue-next'
+import { Loader2, MapPin, Wand2, Map as MapIcon, X } from 'lucide-vue-next'
 import LocationPickerModal from '@/components/map/LocationPickerModal.vue'
 import type { GeoLocation } from '@/types/location'
-
-import { calculateExpenseTotal } from '@/stores/expenses'
 import type { ExpenseItem } from '@/schemas/expense.schema'
-import { watch } from 'vue'
 import LedgerEntry from '@/components/ledger/LedgerEntry.vue'
 import { useAutoCategorization } from '@/composables/useAutoCategorization'
+import CameraCapture from '@/components/ui/CameraCapture.vue'
+import type { ReceiptImageMetadata, DraftReceipt, OCRResult } from '@/schemas/receipt.schema'
+import { db } from '@/db/dexie'
+
+import { useOCR } from '@/composables/useOCR'
+import OCRStatusIndicator from '@/components/ui/OCRStatusIndicator.vue'
+
+const props = defineProps<{
+  initialDraft?: DraftReceipt | null
+}>()
 
 const emit = defineEmits(['expense-saved'])
 const { t } = useI18n()
 const store = useExpensesStore()
+const draftsStore = useDraftsStore()
 const { deriveMainCategory } = useAutoCategorization()
+const { scanImage, isScanning, progress, status: ocrStatus } = useOCR()
 
 const form = ref({
   description: '',
@@ -38,8 +48,72 @@ const form = ref({
   currency: defaultCurrencyCode,
   date: new Date().toISOString(),
   location: null as GeoLocation | null,
-  items: [] as ExpenseItem[]
+  items: [] as ExpenseItem[],
+  receiptImageId: undefined as string | undefined
 })
+
+const receiptMetadata = ref<ReceiptImageMetadata | null>(null)
+const receiptBlob = ref<Blob | null>(null)
+const receiptPreviewUrl = ref<string | null>(null)
+
+// Load from draft if provided
+// Load from draft if provided
+const loadFromDraft = async (draft: DraftReceipt) => {
+  if (draft.ocrData) {
+    if (draft.ocrData.amount) form.value.amount = draft.ocrData.amount
+    if (draft.ocrData.datetime) {
+      form.value.date = draft.ocrData.datetime
+    } else if (draft.ocrData.date) {
+      form.value.date = draft.ocrData.date
+    }
+    if (draft.ocrData.merchant) form.value.description = draft.ocrData.merchant
+    if (draft.ocrData.currency) form.value.currency = draft.ocrData.currency
+
+    // items mapping
+    if (draft.ocrData.lineItems && draft.ocrData.lineItems.length > 0) {
+      form.value.items = draft.ocrData.lineItems.map((item) => ({
+        id: crypto.randomUUID(),
+        description: item.description,
+        category: Category.Other,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice || item.totalPrice / (item.quantity || 1),
+        total: item.totalPrice
+      }))
+    }
+  }
+
+  form.value.receiptImageId = draft.receiptImageId
+
+  // Fetch blob
+  const receipt = await db.receipts.get(draft.receiptImageId)
+  if (receipt) {
+    receiptBlob.value = receipt.blob
+    receiptMetadata.value = {
+      id: receipt.id,
+      mimeType: receipt.mimeType,
+      size: receipt.size,
+      createdAt: receipt.createdAt
+    }
+    if (receiptPreviewUrl.value) URL.revokeObjectURL(receiptPreviewUrl.value)
+    receiptPreviewUrl.value = URL.createObjectURL(receipt.blob)
+  }
+}
+
+onMounted(() => {
+  if (props.initialDraft) {
+    loadFromDraft(props.initialDraft)
+  }
+})
+
+watch(
+  () => props.initialDraft,
+  (newDraft) => {
+    if (newDraft) {
+      loadFromDraft(newDraft)
+    }
+  },
+  { deep: true }
+)
 
 const isMapModalOpen = ref(false)
 
@@ -57,8 +131,13 @@ watch(
   () => form.value.items,
   (newItems) => {
     if (newItems.length > 0) {
-      form.value.amount = calculateExpenseTotal(newItems)
-      form.value.category = deriveMainCategory(newItems)
+      // Only overwrite if current values are "empty" or default
+      if (form.value.amount === 0) {
+        form.value.amount = calculateExpenseTotal(newItems)
+      }
+      if (!form.value.category) {
+        form.value.category = deriveMainCategory(newItems)
+      }
     }
   },
   { deep: true }
@@ -71,14 +150,13 @@ function handleGenerateDescription() {
     return
   }
 
-  if (form.value.description && form.value.description !== description) {
-    // Ideally use a dialog, but for now simple overwrite or append?
-    // Spec says "unless explicitly requested". The button IS the request.
-    // Just overwrite.
+  if (!form.value.description) {
     form.value.description = description
     toast.success('Description updated')
+  } else if (form.value.description === description) {
+    // Already matches
   } else {
-    form.value.description = description
+    toast.warning('Description already set. Clear it to auto-generate.')
   }
 }
 
@@ -86,7 +164,128 @@ function handleLocationConfirm(location: GeoLocation) {
   form.value.location = location
 }
 
+// Receipt Capture Handlers
+async function handleReceiptCapture(data: { blob: Blob; metadata: ReceiptImageMetadata }) {
+  receiptBlob.value = data.blob
+  receiptMetadata.value = data.metadata
+  form.value.receiptImageId = data.metadata.id
+
+  if (receiptPreviewUrl.value) URL.revokeObjectURL(receiptPreviewUrl.value)
+  receiptPreviewUrl.value = URL.createObjectURL(data.blob)
+
+  toast.success('Receipt attached successfully. Starting OCR...')
+
+  // Trigger OCR
+  const ocrResult = await scanImage(data.blob)
+  if (ocrResult) {
+    handleOCRResult(ocrResult)
+  }
+}
+
+function handleOCRResult(result: OCRResult) {
+  const updates: string[] = []
+  const conflicts: string[] = []
+
+  if (result.amount) {
+    if (form.value.amount === 0) {
+      form.value.amount = result.amount
+      updates.push('Amount')
+    } else if (Math.abs(form.value.amount - result.amount) > 0.01) {
+      conflicts.push('Amount')
+    }
+  }
+
+  if (result.currency) {
+    if (form.value.currency === defaultCurrencyCode) {
+      form.value.currency = result.currency
+      updates.push('Currency')
+    } else if (form.value.currency !== result.currency) {
+      conflicts.push('Currency')
+    }
+  }
+
+  const resultDate = result.datetime || result.date
+  if (resultDate) {
+    // Basic check: if current form date is "now" (within last 1 minute), overwrite it
+    const now = new Date()
+    const formDate = new Date(form.value.date)
+    if (Math.abs(now.getTime() - formDate.getTime()) < 60000) {
+      form.value.date = resultDate
+      updates.push('Date/Time')
+    } else {
+      // Potentially conflicts, but date is often just a guess if not parsed perfectly
+      // For now, let's just update if it looks like a "default" date
+    }
+  }
+
+  if (result.merchant) {
+    if (!form.value.description) {
+      form.value.description = result.merchant
+      updates.push('Merchant')
+    } else if (form.value.description !== result.merchant) {
+      conflicts.push('Merchant')
+    }
+  }
+
+  if (result.lineItems && result.lineItems.length > 0) {
+    // Only auto-fill if the item list is currently empty or just has a single empty item
+    const isEffectivelyEmpty =
+      form.value.items.length === 0 ||
+      (form.value.items.length === 1 &&
+        !form.value.items[0].description &&
+        form.value.items[0].total === 0)
+
+    if (isEffectivelyEmpty) {
+      form.value.items = result.lineItems.map((item) => ({
+        id: crypto.randomUUID(),
+        description: item.description,
+        category: Category.Other,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice || item.totalPrice / (item.quantity || 1),
+        total: item.totalPrice
+      }))
+      updates.push('Line Items')
+    }
+  }
+
+  if (updates.length > 0) {
+    toast.success(`OCR updated: ${updates.join(', ')}`)
+  }
+
+  if (conflicts.length > 0) {
+    toast.warning(`OCR detected different values for: ${conflicts.join(', ')}`, {
+      description: 'The manual values were kept.',
+      duration: 5000
+    })
+  }
+
+  if (updates.length === 0 && conflicts.length === 0) {
+    toast.info('OCR finished but no usable data was found.')
+  }
+}
+
+function handleReceiptError(message: string) {
+  toast.error(message)
+}
+
+function removeReceipt() {
+  if (receiptPreviewUrl.value) URL.revokeObjectURL(receiptPreviewUrl.value)
+  receiptPreviewUrl.value = null
+  receiptBlob.value = null
+  receiptMetadata.value = null
+  form.value.receiptImageId = undefined
+}
+
 async function handleSubmit() {
+  // First save receipt if present and NOT already in DB (from draft)
+  if (receiptBlob.value && receiptMetadata.value && !props.initialDraft) {
+    const receiptResult = await store.uploadReceipt(receiptBlob.value, receiptMetadata.value)
+    if (!receiptResult.success) {
+      toast.error('Failed to upload receipt: ' + receiptResult.error.message)
+      return
+    }
+  }
+
   const result = await store.createExpense({
     ...form.value,
     id: crypto.randomUUID(),
@@ -99,6 +298,13 @@ async function handleSubmit() {
 
   if (result.success) {
     toast.success('Expense saved successfully')
+
+    // If started from a draft, delete the draft but KEEP the receipt image (already in DB)
+    if (props.initialDraft) {
+      await db.drafts.delete(props.initialDraft.id)
+      await draftsStore.fetchDrafts()
+    }
+
     emit('expense-saved', result.data)
   } else {
     toast.error(result.error.message)
@@ -108,6 +314,28 @@ async function handleSubmit() {
 
 <template>
   <form @submit.prevent="handleSubmit" class="space-y-6">
+    <div class="space-y-2">
+      <div class="flex items-center justify-between">
+        <Label>Receipt</Label>
+        <OCRStatusIndicator :is-scanning="isScanning" :progress="progress" :status="ocrStatus" />
+      </div>
+      <div
+        v-if="receiptPreviewUrl"
+        class="relative rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden group"
+      >
+        <img :src="receiptPreviewUrl" alt="Receipt Preview" class="w-full h-48 object-cover" />
+        <div
+          class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+        >
+          <Button type="button" variant="destructive" size="sm" @click="removeReceipt">
+            <X class="h-4 w-4 mr-2" />
+            Remove
+          </Button>
+        </div>
+      </div>
+      <CameraCapture v-else @capture="handleReceiptCapture" @error="handleReceiptError" />
+    </div>
+
     <div class="space-y-2">
       <Label>{{ t('expenseForm.location') }}</Label>
       <div class="flex items-center gap-2">

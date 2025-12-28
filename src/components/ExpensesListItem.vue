@@ -18,12 +18,17 @@ import {
   Bus,
   Zap,
   Receipt,
-  MapPin
+  MapPin,
+  Paperclip
 } from 'lucide-vue-next'
 import { Card } from '@/components/ui/card'
 
 const props = defineProps<{
   expense: Expense
+}>()
+
+const emit = defineEmits<{
+  (e: 'view-receipt', id: string): void
 }>()
 
 const { t } = useI18n()
@@ -64,6 +69,13 @@ const categoryInfo = computed(() => {
     label: t(`categories.${toCamelCase(cat)}`)
   }
 })
+
+const handleReceiptClick = (e: MouseEvent) => {
+  if (props.expense.receiptImageId) {
+    e.stopPropagation() // Prevent opening the edit sheet
+    emit('view-receipt', props.expense.receiptImageId)
+  }
+}
 </script>
 
 <template>
@@ -82,8 +94,18 @@ const categoryInfo = computed(() => {
 
       <div class="flex-grow min-w-0">
         <div class="flex items-center justify-between gap-2">
-          <h4 class="font-semibold text-slate-900 dark:text-slate-50 truncate">
+          <h4
+            class="font-semibold text-slate-900 dark:text-slate-50 truncate flex items-center gap-2"
+          >
             {{ expense.description }}
+            <button
+              v-if="expense.receiptImageId"
+              @click="handleReceiptClick"
+              class="inline-flex items-center justify-center p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-blue-500 transition-colors"
+              title="View Receipt"
+            >
+              <Paperclip class="h-3.5 w-3.5" />
+            </button>
           </h4>
           <span class="font-bold text-slate-900 dark:text-slate-50 whitespace-nowrap">
             {{ formatCurrency(expense.amount, expense.currency) }}

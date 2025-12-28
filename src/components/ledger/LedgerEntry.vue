@@ -71,8 +71,9 @@ function removeItem(index: number) {
   items.value.splice(index, 1)
 }
 
-function updateItemTotal(item: ExpenseItem) {
-  item.total = Number((item.quantity * item.unitPrice).toFixed(2))
+function handleTotalInput(item: ExpenseItem) {
+  // If user edits total directly, we keep quantity (usually 1) and update unitPrice
+  item.unitPrice = Number((item.total / (item.quantity || 1)).toFixed(2))
 }
 
 function handleDescriptionBlur(item: ExpenseItem) {
@@ -112,11 +113,9 @@ const itemsTotal = computed(() => items.value.reduce((sum, item) => sum + item.t
       <div
         class="grid grid-cols-12 gap-2 p-3 bg-muted/50 text-xs font-medium text-muted-foreground"
       >
-        <div class="col-span-4">Description</div>
-        <div class="col-span-3">Category</div>
-        <div class="col-span-1 text-right">Qty</div>
-        <div class="col-span-2 text-right">Price</div>
-        <div class="col-span-2 text-right">Total</div>
+        <div class="col-span-5">Description</div>
+        <div class="col-span-4">Category</div>
+        <div class="col-span-3 text-right">Total</div>
       </div>
 
       <!-- Rows -->
@@ -130,7 +129,7 @@ const itemsTotal = computed(() => items.value.reduce((sum, item) => sum + item.t
         class="group grid grid-cols-12 gap-2 p-2 items-start hover:bg-muted/20 transition-colors"
       >
         <!-- Description -->
-        <div class="col-span-4">
+        <div class="col-span-5">
           <Input
             v-model="item.description"
             placeholder="Item name"
@@ -140,7 +139,7 @@ const itemsTotal = computed(() => items.value.reduce((sum, item) => sum + item.t
         </div>
 
         <!-- Category (Headless UI Combobox) -->
-        <div class="col-span-3 relative">
+        <div class="col-span-4 relative">
           <Combobox v-model="item.category" nullable>
             <div class="relative mt-0">
               <div
@@ -205,35 +204,16 @@ const itemsTotal = computed(() => items.value.reduce((sum, item) => sum + item.t
           </Combobox>
         </div>
 
-        <!-- Qty -->
-        <div class="col-span-1">
+        <!-- Total + Actions -->
+        <div class="col-span-3 flex items-center gap-1">
           <Input
             type="number"
-            v-model.number="item.quantity"
-            min="0"
-            step="0.1"
-            class="h-8 font-mono text-xs text-right tabular-nums"
-            @input="updateItemTotal(item)"
-          />
-        </div>
-
-        <!-- Price -->
-        <div class="col-span-2">
-          <Input
-            type="number"
-            v-model.number="item.unitPrice"
+            v-model.number="item.total"
             min="0"
             step="0.01"
             class="h-8 font-mono text-xs text-right tabular-nums"
-            @input="updateItemTotal(item)"
+            @input="handleTotalInput(item)"
           />
-        </div>
-
-        <!-- Total + Actions -->
-        <div class="col-span-2 flex items-center gap-1 pl-1">
-          <span class="flex-grow text-xs font-mono text-right tabular-nums truncate block">
-            {{ item.total.toFixed(2) }}
-          </span>
           <Button
             type="button"
             variant="ghost"
@@ -252,7 +232,7 @@ const itemsTotal = computed(() => items.value.reduce((sum, item) => sum + item.t
         class="p-3 bg-muted/50 flex justify-end items-center gap-4 text-xs font-medium"
       >
         <span class="text-muted-foreground">Total:</span>
-        <span class="font-mono tabular-nums text-sm">{{ itemsTotal.toFixed(2) }}</span>
+        <span class="font-mono tabular-nums text-sm">{{ (itemsTotal || 0).toFixed(2) }}</span>
       </div>
     </div>
   </div>
