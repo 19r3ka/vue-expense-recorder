@@ -4,10 +4,21 @@ import BurnRateVisual from '@/components/dashboard/BurnRateVisual.vue'
 import CategoryDistribution from '@/components/dashboard/CategoryDistribution.vue'
 import ImpulseSimulator from '@/components/dashboard/ImpulseSimulator.vue'
 import TransactionList from '@/components/dashboard/TransactionList.vue'
-import { Calendar, Zap, List, Map as MapIcon } from 'lucide-vue-next'
+import {
+  Calendar,
+  Zap,
+  List,
+  Map as MapIcon,
+  ChevronLeft,
+  ChevronRight,
+  Camera,
+  Lightbulb
+} from 'lucide-vue-next'
 import { ref, onMounted, computed, watch, nextTick } from 'vue'
+import { format, subMonths, addMonths } from 'date-fns'
 import { useExpensesStore } from '@/stores/expenses'
 import { useBudgetsStore } from '@/stores/budgets'
+import { useSettingsStore } from '@/stores/settings'
 import { useDashboardAnalytics } from '@/composables/useDashboardAnalytics'
 import { LMap, LTileLayer } from '@vue-leaflet/vue-leaflet'
 import type { Map as LeafletMap } from 'leaflet'
@@ -19,13 +30,19 @@ import type { Expense } from '@/schemas/expense.schema'
 import DraftsQueue from '@/components/dashboard/DraftsQueue.vue'
 import { useDraftsStore } from '@/stores/drafts'
 import type { DraftReceipt } from '@/schemas/receipt.schema'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import SetupModal from '@/components/onboarding/SetupModal.vue'
 
 const emit = defineEmits(['add-expense'])
 
 const store = useExpensesStore()
 const budgetStore = useBudgetsStore()
 const draftsStore = useDraftsStore()
+const settingsStore = useSettingsStore()
 const { activeSummary, categoryDistribution, selectedPeriod } = useDashboardAnalytics()
+
+const currentDate = ref(new Date())
+const formattedDate = computed(() => format(currentDate.value, 'MMMM yyyy'))
 
 const isSimulatorOpen = ref(false)
 const selectedExpense = ref<Expense | null>(null)
@@ -49,8 +66,6 @@ const fitMapToExpenses = useDebounceFn(() => {
   )
 
   if (expensesWithLoc.length === 0) {
-    // Optional: Reset to default view or user location if needed.
-    // For now, we leave it as is to avoid jarring jumps to 0,0.
     return
   }
 
@@ -77,8 +92,6 @@ const fitMapToExpenses = useDebounceFn(() => {
 watch(
   () => activeSummary.value?.expenses,
   (newExpenses) => {
-    // Only auto-fit if we are in map mode.
-    // If we are in list mode, the map isn't mounted (v-if), so we can't fit.
     if (viewMode.value === 'map' && newExpenses) {
       nextTick(() => {
         fitMapToExpenses()
@@ -88,11 +101,9 @@ watch(
   { deep: true, immediate: false }
 )
 
-// Also trigger when switching to map mode
 watch(viewMode, (newMode) => {
   if (newMode === 'map') {
     nextTick(() => {
-      // Need a slight delay for the map to initialize its size
       setTimeout(() => {
         fitMapToExpenses()
       }, 300)
@@ -100,19 +111,63 @@ watch(viewMode, (newMode) => {
   }
 })
 
+const isSetupOpen = ref(false)
+
+// Month Navigation Logic
+function nextMonth() {
+  if (selectedPeriod.value === 'previous') {
+    selectedPeriod.value = 'current'
+    currentDate.value = new Date()
+  }
+}
+
+function prevMonth() {
+  if (selectedPeriod.value === 'current') {
+    selectedPeriod.value = 'previous'
+    currentDate.value = subMonths(new Date(), 1)
+  }
+}
+
 onMounted(async () => {
+  // Check First Run
+  if (settingsStore.isFirstRun) {
+    isSetupOpen.value = true
+  }
+
+  // Restore Map Location
+  if (settingsStore.lastKnownLocation) {
+    mapCenter.value = [
+      settingsStore.lastKnownLocation.latitude,
+      settingsStore.lastKnownLocation.longitude
+    ]
+  } else {
+    // Attempt default geolocation if no stored location (and not first run blocking)
+    if (!settingsStore.isFirstRun && 'geolocation' in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const loc = { latitude: pos.coords.latitude, longitude: pos.coords.longitude }
+          mapCenter.value = [loc.latitude, loc.longitude]
+          settingsStore.setLastKnownLocation(loc)
+        },
+        (err) => console.warn('Geolocation failed', err)
+      )
+    }
+  }
+
   await store.fetchExpenses()
   await budgetStore.fetchBudgets()
   await draftsStore.fetchDrafts()
 
-  // Initial center setup is handled by fitMapToExpenses when switching to map or if map is default (it's not)
+  // Sync date with selected period
+  if (selectedPeriod.value === 'previous') {
+    currentDate.value = subMonths(new Date(), 1)
+  }
 })
 
 function handleEditExpense(expense: Expense) {
   selectedExpense.value = expense
   isEditDrawerOpen.value = true
 }
-
 function handleSelectDraft(draft: DraftReceipt) {
   emit('add-expense', draft)
 }
@@ -155,27 +210,30 @@ function onInteractionEnd() {
       <div class="flex items-center gap-2">
         <Calendar class="h-4 w-4 text-slate-500" />
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono">
-          {{ selectedPeriod === 'current' ? 'Current Month' : 'Previous Month' }}
+          Ledger
         </span>
       </div>
-      <div class="flex bg-slate-900/80 rounded-lg p-1 border border-slate-800">
+      <div class="flex items-center gap-3 bg-slate-900/80 rounded-lg p-1 border border-slate-800">
         <button
-          @click="selectedPeriod = 'current'"
-          :class="[
-            'px-3 py-1 text-[9px] font-bold uppercase rounded-md transition-all',
-            selectedPeriod === 'current' ? 'bg-indigo-600 text-white' : 'text-slate-500'
-          ]"
+          @click="prevMonth"
+          class="p-1 text-slate-500 hover:text-white transition-colors"
+          :disabled="selectedPeriod === 'previous'"
+          :class="{ 'opacity-30 cursor-not-allowed': selectedPeriod === 'previous' }"
         >
-          Current
+          <ChevronLeft class="h-4 w-4" />
         </button>
-        <button
-          @click="selectedPeriod = 'previous'"
-          :class="[
-            'px-3 py-1 text-[9px] font-bold uppercase rounded-md transition-all',
-            selectedPeriod === 'previous' ? 'bg-indigo-600 text-white' : 'text-slate-500'
-          ]"
+        <span
+          class="text-[11px] font-bold uppercase font-mono text-indigo-400 min-w-[100px] text-center"
         >
-          Previous
+          {{ formattedDate }}
+        </span>
+        <button
+          @click="nextMonth"
+          class="p-1 text-slate-500 hover:text-white transition-colors"
+          :disabled="selectedPeriod === 'current'"
+          :class="{ 'opacity-30 cursor-not-allowed': selectedPeriod === 'current' }"
+        >
+          <ChevronRight class="h-4 w-4" />
         </button>
       </div>
     </section>
@@ -208,7 +266,10 @@ function onInteractionEnd() {
     </section>
 
     <!-- High-Density Insights Grid -->
-    <section v-if="activeSummary" class="px-4 grid grid-cols-12 gap-4">
+    <section
+      v-if="activeSummary && activeSummary.expenses.length > 0"
+      class="px-4 grid grid-cols-12 gap-4"
+    >
       <div
         class="col-span-12 sm:col-span-6 bg-slate-900/30 p-4 rounded-2xl border border-slate-800/50"
       >
@@ -241,6 +302,29 @@ function onInteractionEnd() {
             >
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- Zero Data State (Pro Tip) -->
+    <section v-else-if="activeSummary" class="px-4">
+      <div
+        class="bg-indigo-500/10 border border-indigo-500/20 rounded-2xl p-6 flex flex-col items-center text-center"
+      >
+        <div
+          class="h-12 w-12 rounded-full bg-indigo-500/20 flex items-center justify-center mb-4 text-indigo-400"
+        >
+          <Lightbulb class="h-6 w-6" />
+        </div>
+        <h3 class="text-white font-bold mb-2">Pro Tip: Quick Capture</h3>
+        <p class="text-slate-400 text-sm mb-4 max-w-xs">
+          Did you know? You can snap a photo of a receipt to auto-fill expense details instantly.
+        </p>
+        <button
+          @click="emit('add-expense')"
+          class="text-xs font-bold uppercase tracking-widest text-indigo-400 hover:text-indigo-300"
+        >
+          Try it now
+        </button>
       </div>
     </section>
 
@@ -311,6 +395,20 @@ function onInteractionEnd() {
               />
               <ExpenseMapCluster :expenses="activeSummary.expenses" :map="ledgerMapInstance" />
             </l-map>
+
+            <!-- Empty State Overlay -->
+            <div
+              v-if="!activeSummary.expenses.some((e) => e.location)"
+              class="absolute inset-0 z-[400] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center pointer-events-auto"
+            >
+              <EmptyState
+                :icon="MapIcon"
+                title="No Locations Found"
+                description="Add expenses with location data to populate this map."
+                action-label="Add Expense"
+                @action="emit('add-expense')"
+              />
+            </div>
           </div>
         </div>
       </Transition>
@@ -323,6 +421,7 @@ function onInteractionEnd() {
       :expense="selectedExpense"
       @close="isEditDrawerOpen = false"
     />
+    <SetupModal :open="isSetupOpen" @close="isSetupOpen = false" />
   </div>
 </template>
 

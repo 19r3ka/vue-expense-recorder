@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import TransactionItem from './TransactionItem.vue'
-import EmptyState from './EmptyState.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import { Camera } from 'lucide-vue-next'
 import type { Expense } from '@/schemas/expense.schema'
 
 defineProps<{
@@ -40,6 +41,13 @@ defineEmits(['add-expense', 'edit-expense', 'focus-expense'])
         @focus="$emit('focus-expense', $event)"
       />
     </div>
-    <EmptyState v-else @add-expense="$emit('add-expense')" />
+    <EmptyState
+      v-else
+      :icon="Camera"
+      title="No expenses yet"
+      description="Start your journey by capturing your first receipt."
+      action-label="Add Expense"
+      @action="$emit('add-expense')"
+    />
   </div>
 </template>
