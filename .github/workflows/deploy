@@ -2,9 +2,9 @@
 name: Deploy static content to Pages
 
 on:
-  # Runs on pushes targeting the default branch
+  # Runs on pushes with v* tags only (for release candidates)
   push:
-    branches: ['main']
+    tags: ['v*']
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
@@ -39,6 +39,17 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
+      - name: Verify build contains required tesseract assets
+        run: |
+          if [ ! -f "dist/tesseract/eng.traineddata.gz" ]; then
+            echo "Error: Required tesseract asset 'eng.traineddata.gz' not found in dist folder"
+            exit 1
+          fi
+          if [ ! -f "dist/tesseract/tesseract-core.wasm" ]; then
+            echo "Error: Required tesseract asset 'tesseract-core.wasm' not found in dist folder"
+            exit 1
+          fi
+          echo "All required tesseract assets found in dist folder"
       - name: Setup Pages
         uses: actions/configure-pages@v4
       - name: Upload artifact
