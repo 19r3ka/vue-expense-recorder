@@ -11,6 +11,8 @@ Sync Impact Report:
   - .specify/templates/tasks-template.md: ✅ Compatible
 -->
 
+> **Operating note (2026-12-19):** Execution is governed by `MAP.md` and `PROTOCOL.md`. The principles below still apply to code. The `specs/` folders and `.gemini/commands/speckit.*` are historical and must not be used to start new work.
+
 # vue-expense-recorder Constitution
 
 ## Core Principles

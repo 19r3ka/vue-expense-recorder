@@ -28,10 +28,10 @@ A phone-first expense logger that works offline, records place and currency, syn
 - Feature 003 (granular ledger, 6 of 24 tasks done) is treated as closed. Its remaining work is absorbed by P1 and P4. Confirm in §10.
 - The old dashboard and analytics are hidden behind a flag in P4 and removed in P8.
 
-## 4. Current state (from `main` @ `9e293ba`)
+## 4. Current state (from `main` @ `3dafc11`, after T0.1)
 
 - 87 unit tests pass across 14 files.
-- **Baseline fails:** `npm run type-check` errors in `src/views/DashboardView.vue` (line 183, `expense.location` possibly undefined). The build fails because it runs type-check first.
+- **Baseline passes:** `npm run type-check`, `npm run test:unit`, and `npm run build` pass on `main` after T0.1 fixed the `src/views/DashboardView.vue` narrowing error.
 - ESLint 8.57 on a legacy `.eslintrc.cjs` (end-of-life). The `lint` script uses `--ext` and `--fix`, so it rewrites files and can't serve as a check.
 - Prettier configured in `.prettierrc.json`; `format` script covers only `src/`.
 - Firebase and VueFire are installed but unused in `src`.
@@ -93,7 +93,7 @@ Only tasks listed here may be started, in the order shown within each phase. Eac
 
 Run order within P0: T0.1, T0.2, T0.3, T0.4, T0.5, T0.14, T0.15, T0.14b, T0.6, T0.7, T0.8, T0.9, T0.10, T0.11, T0.12, T0.13.
 
-- **T0.1** Fix the `DashboardView.vue` narrowing error. Capture `expense.location` into a `const` after the null check, and use that constant inside the callbacks. _Accept:_ `npm run type-check` and `npm run build` pass.
+- **T0.1** Fix the `DashboardView.vue` narrowing error. Capture `expense.location` into a `const` after the null check, and use that constant inside the callbacks. _Accept:_ `npm run type-check` and `npm run build` pass. _Status:_ done (PR #2, merged 2026-12-19).
 - **T0.2** Remove `firebase` and `vuefire` from `package.json`. _Accept:_ `grep -r firebase src` is empty, the baseline passes, and the re-audit no longer lists `firebase`, `@firebase/*`, `@grpc/grpc-js`, `protobufjs`, `undici`, `@fastify/busboy`, or `websocket-driver` (15 findings, see §4).
 - **T0.3** Make `CATEGORIES` the single source. Derive the schema enum from it. _Accept:_ one definition; tests pass.
 - **T0.4** Owner decides: finish or close feature 003. _Accept:_ decision recorded in §3 and §10.
@@ -221,7 +221,7 @@ See `PROTOCOL.md`. Each task follows its session-start and finish steps. Tool-ch
 
 ## 9. Blockers
 
-- **Baseline fails on `main`:** `DashboardView.vue` type error. Only T0.1 may be started until the baseline passes.
+- None. T0.1 merged (PR #2) and the baseline passes on `main`. Next scheduled task in P0 order: T0.2.
 
 ## 10. Open decisions
 
@@ -234,3 +234,5 @@ See `PROTOCOL.md`. Each task follows its session-start and finish steps. Tool-ch
 7. Vite target version for T0.10: latest stable major, or the one T0.8 recommends?
 8. T0.14b (`vue-i18n` 9 to 11, major upgrade): **approved.**
 9. Run order in P0 (T0.14 and T0.15 before T0.6): **approved.**
+10. Post-commit hook (`.husky/post-commit`) runs full Vitest coverage with 80% thresholds plus `jscpd`; current coverage is below threshold, so commits exit 1 after the commit is created. Decide whether to raise baseline coverage or make the hook non-blocking.
+11. `.github/workflows/deploy` uses Node 20 while `PROTOCOL.md` pins Node 24.x locally. Align in an owner-controlled CI task.
