@@ -91,7 +91,7 @@ Only tasks listed here may be started, in the order shown within each phase. Eac
 
 **P0 — Stabilize and modernize tooling**
 
-Run order within P0: T0.1, T0.2, T0.3, T0.4, T0.5, T0.14, T0.15, T0.14b, T0.6, T0.7, T0.8, T0.9, T0.10, T0.11, T0.12, T0.13.
+Run order within P0: T0.1, T0.2, T0.3, T0.4, T0.5, T0.14, T0.15, T0.14b, T0.6, T0.7, T0.8, T0.9, T0.10, T0.11, T0.12, T0.13, T0.6a.
 
 - **T0.1** Fix the `DashboardView.vue` narrowing error. Capture `expense.location` into a `const` after the null check, and use that constant inside the callbacks. _Accept:_ `npm run type-check` and `npm run build` pass. _Status:_ done (PR #2, merged 2026-12-19).
 - **T0.2** Remove `firebase` and `vuefire` from `package.json`. _Accept:_ `grep -r firebase src` is empty, the baseline passes, and the re-audit no longer lists `firebase`, `@firebase/*`, `@grpc/grpc-js`, `protobufjs`, `undici`, `@fastify/busboy`, or `websocket-driver` (15 findings, see §4).
@@ -117,7 +117,7 @@ Run order within P0: T0.1, T0.2, T0.3, T0.4, T0.5, T0.14, T0.15, T0.14b, T0.6, T
   - _Accept:_ `npm audit --omit=dev` lists none of the build-chain packages. If a package still appears there, `npm ls <pkg> --omit=dev` shows which runtime dependency pulls it in, and that dependency moves to T0.14.
   - _Status:_ done — `tailwindcss`, `tailwindcss-animate`, `autoprefixer`, `postcss` moved to dev; `browserslist`, `baseline-browser-mapping`, `postcss`, `source-map-js` updated. `defu`/`nanoid` remain in the production tree via `radix-vue`/`reka-ui` and were deferred to the T0.14 follow-up to preserve the JS bundle hash. JS/CSS hashes unchanged.
 
-- **T0.6** Migrate ESLint to version 9 flat config and set up Prettier. _Accept:_ `npm run lint` and `npm run format:check` run and report their results. Existing findings are recorded in `docs/lint-baseline.md`, not fixed here. No changes under `src/` or `tests/`.
+- **T0.6** Migrate ESLint to version 9 flat config and set up Prettier. _Accept:_ `npm run lint` and `npm run format:check` run and report their results. Existing findings are recorded in `docs/lint-baseline.md`, not fixed here. No changes under `src/` or `tests/`. _Status:_ done — `docs/lint-baseline.md` (11 lint problems, 3 format findings).
   - `ALLOWED_FILES`: `package.json`, `package-lock.json`, `eslint.config.mjs` (new), `.eslintrc.cjs` (delete), `.eslintignore` (delete), `.prettierrc.json`, `.prettierignore`, `docs/lint-baseline.md` (new)
   - `INVARIANTS`: `type-check`, `test:unit`, and `build` behave as before; `lint-staged` still runs eslint and prettier on staged files.
   - Scripts: `lint` becomes `eslint . --max-warnings 0` (check only); `lint:fix` becomes `eslint . --fix`; `format` becomes `prettier --write .`; `format:check` becomes `prettier --check .`.
@@ -130,6 +130,7 @@ Run order within P0: T0.1, T0.2, T0.3, T0.4, T0.5, T0.14, T0.15, T0.14b, T0.6, T
 - **T0.11** OCR assets. Exclude the Tesseract assets from the PWA precache, load them on demand, and remove the relaxed-SIMD variant (keep `simd-lstm` plus the basic fallback with feature detection). _Accept:_ the precache manifest contains no Tesseract files; OCR still works in a manual test on one Android and one iOS device; the change is recorded in `docs/versions.md`.
 - **T0.12** TypeScript 7 and `vue-tsc` feasibility. Research only. _Accept:_ `docs/ts7.md` states whether `vue-tsc` supports TypeScript 7 for this project, with the evidence and a recommendation. No package changes.
 - **T0.13** Oxlint for JS and TS (conditional). Runs only if T0.7 shows the saving meets the threshold in §10. Keeps `eslint-plugin-vue` for `.vue` files. _Accept:_ lint finds the same issues as ESLint on JS and TS (no new misses, verified in `docs/lint-benchmark.md`), and wall time drops by at least the agreed threshold.
+- **T0.6a** Clear the lint and format baseline recorded in `docs/lint-baseline.md` in a separate PR. _Accept:_ `npm run lint` and `npm run format:check` pass.
 
 **P1 — Data foundation**
 
