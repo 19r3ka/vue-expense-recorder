@@ -68,7 +68,7 @@ Before changing behavior, add tests that pin the current behavior of the touched
 2. Pick exactly one task ID listed in MAP §6. If none fits, stop and ask the owner.
 3. `git switch main && git pull && git switch -c <type>/<id>-<slug>`, where `<type>` is one of `feat`, `fix`, `docs`, `chore`, `refactor`, `test`. Never work on `main` or `master`. (For example, `fix/T0.1-dashboard-narrowing`.)
 4. Run Gate B. If it fails and the task is not the baseline fix, stop.
-5. Write the slice contract (§3) and wait for the owner's "go".
+5. Write the slice contract (§3) and proceed. No separate confirmation gate for tasks already listed in MAP §6. Stop only for files outside `ALLOWED_FILES`, destructive git steps, May tool changes, or approvals required by the harness.
 6. Make the change within `ALLOWED_FILES`. Run `VERIFY_CMD`.
 
 ## 6. Tool change rule

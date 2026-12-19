@@ -46,7 +46,7 @@ This file is the entry point for any AI agent or human working in `vue-expense-r
 
    If Gate B fails and the task is not the baseline fix, stop.
 
-5. Write the slice contract and wait for the owner's "go":
+5. Write the slice contract and proceed without a separate confirmation gate:
 
    - `TASK`: MAP ID, e.g. `T0.2`
    - `ALLOWED_FILES`: explicit paths, nothing else changes
@@ -54,6 +54,8 @@ This file is the entry point for any AI agent or human working in `vue-expense-r
    - `VERIFY_CMD`: the task's verify command, or `npm run type-check && npm run test:unit && npm run build`
 
 6. Make the change within `ALLOWED_FILES`, run `VERIFY_CMD`, commit only the changed paths, push the branch, open the PR, and end the session. The next task starts fresh from step 1.
+
+Do not ask the owner to repeat "go" for a task already scheduled in `MAP.md` §6. Owner gates remain for out-of-scope files, destructive actions, May tool changes, and approvals required by the harness.
 
 ## Commands and gates
 
