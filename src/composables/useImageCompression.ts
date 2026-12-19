@@ -1,6 +1,5 @@
 import imageCompression from 'browser-image-compression'
 import { ref } from 'vue'
-import { v4 as uuidv4 } from 'uuid'
 import type { ReceiptImageMetadata } from '@/schemas/receipt.schema'
 
 export function useImageCompression() {
@@ -25,7 +24,7 @@ export function useImageCompression() {
       const compressedFile = await imageCompression(file, options)
 
       const metadata: ReceiptImageMetadata = {
-        id: uuidv4(),
+        id: crypto.randomUUID(),
         mimeType: compressedFile.type,
         size: compressedFile.size,
         createdAt: new Date().toISOString()

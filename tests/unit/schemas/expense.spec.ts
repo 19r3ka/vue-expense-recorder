@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { ExpenseSchema, ExpenseItemSchema, CategorySchema } from '@/schemas/expense.schema'
 import { CATEGORIES } from '@/data/categories'
-import { v4 as uuid } from 'uuid'
+
+const uuid = () => crypto.randomUUID()
 
 describe('ExpenseSchema Integrity', () => {
   it('validates that item total equals quantity * unitPrice', () => {
