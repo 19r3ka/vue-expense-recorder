@@ -1,36 +1,9 @@
-# vue-expense-recorder AI operating guide
+# GEMINI.md — Gemini-specific instructions
 
-Read `MAP.md` and `PROTOCOL.md` before any change. They supersede this file, `README.md`, `.specify/`, `specs/001`–`010`, and `.gemini/commands/speckit.*`. Do not start work from spec-kit history.
+Read `AGENTS.md` first. It is the canonical operating contract for this repository; do not duplicate or override it here.
 
-## Current state (main @ 3dafc11)
+Gemini-specific rules:
 
-- T0.1 merged (PR #2); baseline passes: `npm run type-check`, `npm run test:unit` (87 tests / 14 files), `npm run build`.
-- Next scheduled task: T0.2 — remove `firebase` and `vuefire` (`MAP.md` §6).
-- Tooling still uses ESLint 8 and legacy `.eslintrc.cjs` until T0.6; `npm run lint` has `--fix`, and `npm run format` covers `src/` only.
-- No `docs/` directory yet; T0.5 creates the audit docs.
-
-## How to operate
-
-1. Read `MAP.md` §2 (locked decisions), §6 (tasks), §7 (tool decisions), and §9 (blockers).
-2. Pick exactly one task from `MAP.md` §6 in the listed order. If none fits, stop and ask the owner.
-3. Branch: `git switch main && git pull && git switch -c <type>/<id>-<slug>` where `<type>` is `feat|fix|docs|chore|refactor|test`.
-4. Run Gate B: `npm run type-check && npm run test:unit && npm run build`.
-5. Write the slice contract (`TASK`, `ALLOWED_FILES`, `INVARIANTS`, `VERIFY_CMD`) and wait for the owner's "go".
-6. Change only `ALLOWED_FILES`, run `VERIFY_CMD`, commit, push, and open the PR. The owner merges.
-
-## Stack (package.json is authoritative)
-
-Vue 3, Vite 5, TypeScript ~5.4, Pinia, Tailwind CSS 4, Dexie, Zod, Leaflet, Tesseract.js, Vitest. Local Node is 24.x; the deploy workflow uses Node 20 (drift tracked in `MAP.md` §10).
-
-## Commands
-
-- `npm ci --ignore-scripts && npx husky`
-- `npm run dev`
-- `npm run type-check`
-- `npm run test:unit`
-- `npm run build`
-- `npm run preview`
-
-## Hard stops
-
-Never edit `.github/workflows`, commit or push to `main`/`master`, change dependencies or tools outside a scheduled task, auto-fix the lint baseline, weaken existing tests, or merge.
+- Do not use `.gemini/commands/speckit.*` or `specs/001`–`010` to plan or start work. They are historical; `MAP.md` and `PROTOCOL.md` supersede the spec-kit workflow.
+- Follow the `AGENTS.md` session checklist exactly: pick one `MAP.md` §6 task, write the slice contract, and wait for the owner's "go".
+- Report with CHANGED / VERIFY / NEXT and cite source paths where claims come from code.

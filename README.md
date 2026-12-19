@@ -6,9 +6,10 @@ Phone-first offline expense logger (PWA). Vue 3 + Vite + TypeScript, IndexedDB v
 
 Read in this order before changing anything:
 
-1. `MAP.md` — goal, locked decisions, current state, scheduled tasks, tool decisions, blockers, open decisions.
-2. `PROTOCOL.md` — execution rules, gates, slice contract, session start/finish.
-3. `README.md` — local setup and commands.
+1. `AGENTS.md` — operating contract for AI agents and humans.
+2. `MAP.md` — goal, locked decisions, current state, scheduled tasks, tool decisions, blockers, open decisions.
+3. `PROTOCOL.md` — execution rules, gates, slice contract, session start/finish.
+4. `README.md` — local setup and commands.
 
 `MAP.md` is the plan. `PROTOCOL.md` is how work is done. `specs/001`–`010`, `.specify/`, and `.gemini/commands/speckit.*` are history from the earlier spec-kit workflow; do not use them to plan or start new work.
 
