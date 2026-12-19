@@ -174,13 +174,14 @@ function handleSelectDraft(draft: DraftReceipt) {
 
 function handleFocusExpense(expense: Expense) {
   if (!expense.location) return
+  const location = expense.location
 
   viewMode.value = 'map'
   nextTick(() => {
     // Wait for map to mount
     setTimeout(() => {
       if (ledgerMapInstance.value) {
-        ledgerMapInstance.value.flyTo([expense.location.latitude, expense.location.longitude], 16, {
+        ledgerMapInstance.value.flyTo([location.latitude, location.longitude], 16, {
           duration: 1.5
         })
       }
