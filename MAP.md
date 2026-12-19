@@ -104,10 +104,11 @@ Run order within P0: T0.1, T0.2, T0.3, T0.4, T0.5, T0.14, T0.15, T0.14b, T0.6, T
   - `INVARIANTS`: schema validation behavior in `expense.schema.ts` and `receipt.schema.ts` is unchanged; IDs remain v4 UUID strings; existing tests are unchanged.
   - _Accept:_ `npm audit --omit=dev` no longer lists `zod`, `vue`, `@vue/server-renderer`, or `uuid`; the baseline passes. `crypto.randomUUID()` needs a secure context (HTTPS or localhost). The app already uses it elsewhere, so this adds no new constraint.
   - _Follow-up from T0.15:_ `radix-vue` and `reka-ui` pull `defu` and `nanoid` into the production tree. Updating them changes the runtime JS bundle hash, so it belongs in a runtime-dependency follow-up with its own bundle check.
-- **T0.14b** Upgrade `vue-i18n` from 9 to 11 (Must, major). _Approved by owner._ The advisory range covers every 9.x release, and the first patched version is 11.4.14. npm's audit JSON marks the fix as non-breaking, but the registry has no patched 9.x release, so treat it as a major upgrade in its own PR.
+- **T0.14b** Upgrade `vue-i18n` from 9 to 11 (Must, major). _Approved by owner._ The advisory range covers every 9.x release; by execution time the audit range extended through 11.4.21, so the patched 11.5.2 release was selected. Treat as a major upgrade in its own PR.
   - `ALLOWED_FILES`: `package.json`, `package-lock.json`, `src/config/i18n.ts`, `src/plugins/i18n.ts`, and any file the v11 migration guide requires. The PR lists them, and the owner approves the list.
   - `INVARIANTS`: the `en` and `fr` locales load; message keys are unchanged; existing tests are unchanged.
   - _Accept:_ `npm audit --omit=dev` no longer lists `vue-i18n` or `@intlify/*`; the baseline passes; in a manual check, switching language renders expense labels in both locales.
+  - _Status:_ done — `vue-i18n` ^11.5.2; audit clear of `vue-i18n`/`@intlify/*`; en/fr labels verified.
 - **T0.15** Build-tool hygiene (May). Move build-only packages to `devDependencies`, then apply non-forced audit fixes to the build chain.
 
   - Move `tailwindcss`, `tailwindcss-animate`, `autoprefixer`, and `postcss` to `devDependencies`. Then run `npm audit fix` without `--force`, which covers `browserslist`, `baseline-browser-mapping`, `nanoid`, `defu`, `source-map-js`, and `postcss`.
