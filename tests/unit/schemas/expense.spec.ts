@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { ExpenseSchema, ExpenseItemSchema } from '@/schemas/expense.schema'
+import { ExpenseSchema, ExpenseItemSchema, CategorySchema } from '@/schemas/expense.schema'
+import { CATEGORIES } from '@/data/categories'
 import { v4 as uuid } from 'uuid'
 
 describe('ExpenseSchema Integrity', () => {
@@ -57,5 +58,14 @@ describe('ExpenseSchema Integrity', () => {
     if (!result.success) {
       expect(result.error.issues[0].message).toContain('Transaction amount must equal sum')
     }
+  })
+})
+
+describe('CategorySchema single source', () => {
+  it('accepts every CATEGORIES label and rejects unknown values', () => {
+    for (const category of CATEGORIES) {
+      expect(CategorySchema.safeParse(category).success).toBe(true)
+    }
+    expect(CategorySchema.safeParse('NotACategory').success).toBe(false)
   })
 })

@@ -90,7 +90,7 @@ export function useAutoCategorization() {
     })
 
     // Find category with max sum
-    let maxCat = Category.Other
+    let maxCat: Category = Category.Other
     let maxVal = -1
 
     Object.entries(sums).forEach(([cat, val]) => {
