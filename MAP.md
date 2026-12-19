@@ -103,6 +103,7 @@ Run order within P0: T0.1, T0.2, T0.3, T0.4, T0.5, T0.14, T0.15, T0.14b, T0.6, T
   - `ALLOWED_FILES`: `package.json`, `package-lock.json`, `src/composables/useImageCompression.ts`
   - `INVARIANTS`: schema validation behavior in `expense.schema.ts` and `receipt.schema.ts` is unchanged; IDs remain v4 UUID strings; existing tests are unchanged.
   - _Accept:_ `npm audit --omit=dev` no longer lists `zod`, `vue`, `@vue/server-renderer`, or `uuid`; the baseline passes. `crypto.randomUUID()` needs a secure context (HTTPS or localhost). The app already uses it elsewhere, so this adds no new constraint.
+  - _Follow-up from T0.15:_ `radix-vue` and `reka-ui` pull `defu` and `nanoid` into the production tree. Updating them changes the runtime JS bundle hash, so it belongs in a runtime-dependency follow-up with its own bundle check.
 - **T0.14b** Upgrade `vue-i18n` from 9 to 11 (Must, major). _Approved by owner._ The advisory range covers every 9.x release, and the first patched version is 11.4.14. npm's audit JSON marks the fix as non-breaking, but the registry has no patched 9.x release, so treat it as a major upgrade in its own PR.
   - `ALLOWED_FILES`: `package.json`, `package-lock.json`, `src/config/i18n.ts`, `src/plugins/i18n.ts`, and any file the v11 migration guide requires. The PR lists them, and the owner approves the list.
   - `INVARIANTS`: the `en` and `fr` locales load; message keys are unchanged; existing tests are unchanged.
@@ -113,6 +114,7 @@ Run order within P0: T0.1, T0.2, T0.3, T0.4, T0.5, T0.14, T0.15, T0.14b, T0.6, T
   - `ALLOWED_FILES`: `package.json`, `package-lock.json`
   - `INVARIANTS`: `npm run build` produces the same JS bundle hash as before. Any CSS output change is reviewed and attached to the PR, because PostCSS and Tailwind version changes can alter the generated CSS.
   - _Accept:_ `npm audit --omit=dev` lists none of the build-chain packages. If a package still appears there, `npm ls <pkg> --omit=dev` shows which runtime dependency pulls it in, and that dependency moves to T0.14.
+  - _Status:_ done — `tailwindcss`, `tailwindcss-animate`, `autoprefixer`, `postcss` moved to dev; `browserslist`, `baseline-browser-mapping`, `postcss`, `source-map-js` updated. `defu`/`nanoid` remain in the production tree via `radix-vue`/`reka-ui` and were deferred to the T0.14 follow-up to preserve the JS bundle hash. JS/CSS hashes unchanged.
 
 - **T0.6** Migrate ESLint to version 9 flat config and set up Prettier. _Accept:_ `npm run lint` and `npm run format:check` run and report their results. Existing findings are recorded in `docs/lint-baseline.md`, not fixed here. No changes under `src/` or `tests/`.
   - `ALLOWED_FILES`: `package.json`, `package-lock.json`, `eslint.config.mjs` (new), `.eslintrc.cjs` (delete), `.eslintignore` (delete), `.prettierrc.json`, `.prettierignore`, `docs/lint-baseline.md` (new)
