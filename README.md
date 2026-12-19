@@ -18,7 +18,7 @@ Read in this order before changing anything:
 - Only start tasks listed in `MAP.md` §6, in order. If none fits, stop and ask the owner.
 - One task, one branch, one PR. Branch prefix must be `feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, or `test/`. Never commit or push to `main` or `master`. The owner merges.
 - Do not edit `.github/workflows` (owner-controlled CI) or change tools/dependencies outside a scheduled MAP §6/§7 task.
-- Before a task, run Gate B (`npm run type-check`, `npm run test:unit`, `npm run build`). After, run the task's `VERIFY_CMD` and record the results in the PR.
+- Before a task, run Gate B (`npm run type-check`, `npm run test:unit`, `npm run build`). After, run the task's `VERIFY_CMD` and record the results in the PR. Write the slice contract and proceed; no separate "go" gate for tasks already listed in `MAP.md` §6.
 - Docs-only maintenance outside `MAP.md` §6 needs owner approval and a `docs/` branch.
 
 ## Local setup

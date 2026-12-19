@@ -1,21 +1,10 @@
 import { z } from 'zod'
+import { CATEGORIES } from '@/data/categories'
+export type { Category } from '@/data/categories'
 
 // --- Enums & Constants ---
 
-export const CategorySchema = z.enum([
-  'Clothing',
-  'Entertainment',
-  'Food',
-  'GiftDonation',
-  'HealthPersonalCare',
-  'HouseholdSupply',
-  'Housing',
-  'Personal',
-  'Transportation',
-  'Utilities',
-  'Other'
-])
-export type Category = z.infer<typeof CategorySchema>
+export const CategorySchema = z.enum(CATEGORIES)
 
 export const CurrencyCodeSchema = z
   .string()

@@ -1,16 +1,23 @@
-export enum Category {
-  Clothing = 'Clothing',
-  Entertainment = 'Entertainment',
-  Food = 'Food',
-  GiftDonation = 'GiftDonation',
-  HealthPersonalCare = 'HealthPersonalCare',
-  HouseholdSupply = 'HouseholdSupply',
-  Housing = 'Housing',
-  Personal = 'Personal',
-  Transportation = 'Transportation',
-  Utilities = 'Utilities',
-  Other = 'Other'
-}
+export const CATEGORIES = [
+  'Clothing',
+  'Entertainment',
+  'Food',
+  'GiftDonation',
+  'HealthPersonalCare',
+  'HouseholdSupply',
+  'Housing',
+  'Personal',
+  'Transportation',
+  'Utilities',
+  'Other'
+] as const
+
+export type Category = (typeof CATEGORIES)[number]
+
+export const Category = CATEGORIES.reduce<Record<string, string>>((acc, category) => {
+  acc[category] = category
+  return acc
+}, {}) as { [K in Category]: K }
 
 export type CategoryType = 'ESSENTIAL' | 'DISCRETIONARY'
 
