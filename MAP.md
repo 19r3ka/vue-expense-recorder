@@ -25,7 +25,7 @@ A phone-first expense logger that works offline, records place and currency, syn
 - Base currency is XOF.
 - The Pi stores data in SQLite.
 - Spec-kit folders `specs/001`–`010` stay as history. This file replaces them as the plan.
-- Feature 003 (granular ledger, 6 of 24 tasks done) is treated as closed. Its remaining work is absorbed by P1 and P4. Confirm in §10.
+- Feature 003 (granular ledger, 6 of 24 tasks done) is closed (decided in T0.4). Its remaining work is absorbed by P1 and P4.
 - The old dashboard and analytics are hidden behind a flag in P4 and removed in P8.
 
 ## 4. Current state (from `main` @ `3dafc11`, after T0.1)
@@ -96,8 +96,8 @@ Run order within P0: T0.1, T0.2, T0.3, T0.4, T0.5, T0.14, T0.15, T0.14b, T0.6, T
 - **T0.1** Fix the `DashboardView.vue` narrowing error. Capture `expense.location` into a `const` after the null check, and use that constant inside the callbacks. _Accept:_ `npm run type-check` and `npm run build` pass. _Status:_ done (PR #2, merged 2026-12-19).
 - **T0.2** Remove `firebase` and `vuefire` from `package.json`. _Accept:_ `grep -r firebase src` is empty, the baseline passes, and the re-audit no longer lists `firebase`, `@firebase/*`, `@grpc/grpc-js`, `protobufjs`, `undici`, `@fastify/busboy`, or `websocket-driver` (15 findings, see §4).
 - **T0.3** Make `CATEGORIES` the single source. Derive the schema enum from it. _Accept:_ one definition; tests pass.
-- **T0.4** Owner decides: finish or close feature 003. _Accept:_ decision recorded in §3 and §10.
-- **T0.5** Record the audit. Commit `audit.json` to `docs/audit/2026-12-19-audit.json` and write `docs/audit.md` with the reachability table from §4. No `npm audit fix` in this PR. _Accept:_ both files exist, and every finding in the audit appears in the table with its status (removed by T0.2, fixed by T0.14, T0.14b, or T0.15, or accepted with a reason).
+- **T0.4** Owner decides: finish or close feature 003. _Accept:_ decision recorded in §3 and §10. _Status:_ done — closed (§3, §10 item 1).
+- **T0.5** Record the audit. Commit `audit.json` to `docs/audit/2026-12-19-audit.json` and write `docs/audit.md` with the reachability table from §4. No `npm audit fix` in this PR. _Accept:_ both files exist, and every finding in the audit appears in the table with its status (removed by T0.2, fixed by T0.14, T0.14b, or T0.15, or accepted with a reason). _Status:_ done — `docs/audit/2026-12-19-audit.json`, `docs/audit.md`.
 - **T0.14** Patch runtime dependencies (Must). Within-range security patches for packages that ship to the browser.
   - `zod` 4.2.1 to 4.6.7 (the advisory covers below 4.6.6). `vue` 3.5.26 to 3.5.48 (covers up to 3.5.41). Replace `uuid` with `crypto.randomUUID()` at its one call site, then remove the dependency.
   - `ALLOWED_FILES`: `package.json`, `package-lock.json`, `src/composables/useImageCompression.ts`
@@ -225,7 +225,7 @@ See `PROTOCOL.md`. Each task follows its session-start and finish steps. Tool-ch
 
 ## 10. Open decisions
 
-1. Feature 003: finish or close? (Assumed: close. Owner decides in T0.4.)
+1. Feature 003: **closed** (T0.4). Remaining work is absorbed by P1 and P4.
 2. Base currency XOF: confirm.
 3. OK to delete the old dashboard in P8 rather than keep it behind the flag?
 4. ESLint type-aware rules (`recommendedTypeChecked`): on in pre-commit, in CI, or off? (Assumed: off until T0.6 is merged and lint time is measured.)
