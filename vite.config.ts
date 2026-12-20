@@ -15,31 +15,10 @@ export default defineConfig({
       registerType: 'autoUpdate',
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,wasm,gz,woff2}'],
+        // Tesseract assets are loaded on demand when OCR starts, not precached.
+        globIgnores: ['tesseract/**'],
         // Increase the maximum file size to cache (default is 2MB)
-        maximumFileSizeToCacheInBytes: 5242880, // 5MB
-        // Add tesseract assets to precache
-        additionalManifestEntries: [
-          { url: 'tesseract/eng.traineddata.gz', revision: null },
-          { url: 'tesseract/tesseract-core-lstm.js', revision: null },
-          { url: 'tesseract/tesseract-core-lstm.wasm', revision: null },
-          { url: 'tesseract/tesseract-core-lstm.wasm.js', revision: null },
-          { url: 'tesseract/tesseract-core-relaxedsimd-lstm.js', revision: null },
-          { url: 'tesseract/tesseract-core-relaxedsimd-lstm.wasm', revision: null },
-          { url: 'tesseract/tesseract-core-relaxedsimd-lstm.wasm.js', revision: null },
-          { url: 'tesseract/tesseract-core-relaxedsimd.js', revision: null },
-          { url: 'tesseract/tesseract-core-relaxedsimd.wasm', revision: null },
-          { url: 'tesseract/tesseract-core-relaxedsimd.wasm.js', revision: null },
-          { url: 'tesseract/tesseract-core-simd-lstm.js', revision: null },
-          { url: 'tesseract/tesseract-core-simd-lstm.wasm', revision: null },
-          { url: 'tesseract/tesseract-core-simd-lstm.wasm.js', revision: null },
-          { url: 'tesseract/tesseract-core-simd.js', revision: null },
-          { url: 'tesseract/tesseract-core-simd.wasm', revision: null },
-          { url: 'tesseract/tesseract-core-simd.wasm.js', revision: null },
-          { url: 'tesseract/tesseract-core.js', revision: null },
-          { url: 'tesseract/tesseract-core.wasm', revision: null },
-          { url: 'tesseract/tesseract-core.wasm.js', revision: null },
-          { url: 'tesseract/worker.min.js', revision: null }
-        ]
+        maximumFileSizeToCacheInBytes: 5242880 // 5MB
       },
       manifest: {
         name: 'Vue Expense Recorder',

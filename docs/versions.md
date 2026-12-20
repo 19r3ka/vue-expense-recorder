@@ -65,6 +65,15 @@ Audit for T0.8 on `main` @ `fddf9b6` (run with `npm outdated`, `npm view`, and u
 - `npm run type-check` PASS; `npm run test:unit` PASS (88 tests / 14 files); `npm audit --omit=dev` still only lists defu/nanoid via radix-vue/reka-ui.
 - Revert: restore `package.json`/`package-lock.json` to the T0.9 commit or pin `vite@5.2.8`, `@vitejs/plugin-vue@5.0.4`, `vite-plugin-vue-devtools@7.0.25`, and `typescript@5.4.3`.
 
+#### T0.11 OCR assets record (2026-12-19)
+
+- Removed the 6 relaxed-SIMD Tesseract core files (`tesseract-core-relaxedsimd*.{js,wasm,wasm.js}`).
+- `vite.config.ts`: removed all Tesseract `additionalManifestEntries` and added `globIgnores: ['tesseract/**']`; Tesseract assets are no longer precached.
+- `src/composables/useOCR.ts`: loads `worker.min.js`, `eng.traineddata.gz`, and the LSTM core on demand from `${BASE_URL}tesseract`; feature-detects WebAssembly SIMD and selects `tesseract-core-simd-lstm.wasm.js` or the basic `tesseract-core-lstm.wasm.js` fallback.
+- `npm run build`: PASS; precache dropped from **67 entries / 46,512.33 KiB** to **27 entries / 1,222.01 KiB**; `dist/sw.js` contains **0** `tesseract/*` URLs.
+- `npm run type-check` PASS; `npm run test:unit` PASS (88 tests / 14 files).
+- Manual Android/iOS OCR check is still required on a real device (no browser/device available in the sandbox).
+
 ## Recommended order
 
 1. **T0.9 — `vite-plugin-pwa` 2.0.0**: check advisory range first, then upgrade and verify build/offline/precache. Node requirement is already met locally (Node 24).

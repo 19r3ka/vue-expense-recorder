@@ -4,6 +4,24 @@ import { ref, onUnmounted } from 'vue'
 import type { OCRResult } from '@/schemas/receipt.schema'
 import { parseOCRText } from '@/utils/ocrHeuristics'
 
+// Minimal WebAssembly SIMD feature probe (same bytes used by wasm-feature-detect).
+const SIMD_PROBE = new Uint8Array([
+  0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15,
+  253, 98, 11
+])
+
+function supportsWasmSimd(): boolean {
+  try {
+    return typeof WebAssembly !== 'undefined' && WebAssembly.validate(SIMD_PROBE)
+  } catch {
+    return false
+  }
+}
+
+function tesseractAssetPath(file: string): string {
+  return `${import.meta.env.BASE_URL}tesseract/${file}`
+}
+
 export function useOCR() {
   const isScanning = ref(false)
   const progress = ref(0)
@@ -15,7 +33,17 @@ export function useOCR() {
 
   const initializeWorker = async () => {
     try {
-      worker = await createWorker('eng')
+      const coreFile = supportsWasmSimd()
+        ? 'tesseract-core-simd-lstm.wasm.js'
+        : 'tesseract-core-lstm.wasm.js'
+
+      // Assets are loaded on demand from /tesseract (not PWA-precached).
+      worker = await createWorker('eng', undefined, {
+        workerPath: tesseractAssetPath('worker.min.js'),
+        corePath: tesseractAssetPath(coreFile),
+        langPath: `${import.meta.env.BASE_URL}tesseract`,
+        gzip: true
+      })
 
       // That's it! worker is now ready to use.
       status.value = 'ready'
