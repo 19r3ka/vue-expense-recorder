@@ -7,10 +7,10 @@ Audit for T0.8 on `main` @ `fddf9b6` (run with `npm outdated`, `npm view`, and u
 | Package           | package.json | Installed | Wanted | Latest                   | Candidate           |
 | ----------------- | ------------ | --------- | ------ | ------------------------ | ------------------- |
 | `vite-plugin-pwa` | `^2.0.0`     | 2.0.0     | 2.0.0  | 2.0.0                    | T0.9 done           |
-| `vite`            | `^5.1.6`     | 5.2.8     | 5.4.21 | 8.4.4                    | T0.10               |
-| `vitest`          | `^4.0.16`    | 4.0.16    | 4.1.12 | 5.1.2                    | after Vite          |
+| `vite`            | `^8.4.4`     | 8.4.4     | 8.4.4  | 8.4.4                    | T0.10 done          |
+| `vitest`          | `^4.0.16`    | 4.0.16    | 4.1.12 | 5.1.2                    | later               |
 | `vue-tsc`         | `^2.0.6`     | 2.0.7     | 2.2.12 | 3.4.3                    | before/with TS work |
-| `typescript`      | `~5.4.0`     | 5.4.3     | 5.4.5  | 7.1.2 (6.0.3 latest 6.x) | T0.12 only          |
+| `typescript`      | `~5.9.3`     | 5.9.3     | 5.9.3  | 7.1.2 (6.0.3 latest 6.x) | T0.12 only          |
 
 ## Breaking changes that apply
 
@@ -53,6 +53,17 @@ Audit for T0.8 on `main` @ `fddf9b6` (run with `npm outdated`, `npm view`, and u
 - TypeScript 7.x is the Go-native compiler: much faster builds, adopts TS 6 defaults, and turns deprecated flags/constructs into hard errors. It does not support `baseUrl`; this repo sets `baseUrl` in `tsconfig.json` and `tsconfig.app.json`.
 - `vue-tsc` support for TS 7 is the open toolchain question and is the purpose of T0.12. Do not upgrade TypeScript in T0.8; keep `~5.4.0` until T0.12 reports.
 - Sources: TypeScript 6.0 and 7.0 release announcements — https://devblogs.microsoft.com/typescript/announcing-typescript-6-0/ and https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/ (retrieved via search snippets, 2026-12-19).
+
+#### T0.10 upgrade record (2026-12-19)
+
+- Installed Vite 8.4.4, `@vitejs/plugin-vue@6.1.2`, and `vite-plugin-vue-devtools@8.2.1`. Vite 8 uses Rolldown/Oxc; no `vite.config.ts` changes were required (`base`, alias, `build.target: 'esnext'`, `outDir`, and PWA config remain valid).
+- TypeScript upgraded 5.4.3 -> 5.9.3 (`~5.9.3`) because `@vitejs/plugin-vue@6.1.2`'s `.d.mts` uses string-literal export-name syntax that TS 5.4 cannot parse. `vue-tsc` remains 2.0.7 and passes; TS 6/7 remains deferred to T0.12.
+- Vitest 4.0.16 still runs with its nested Vite 7.3.0; all tests pass. Vitest 5 upgrade remains a separate later task per T0.8.
+- `npm run dev`: Vite 8.4.4 ready in ~1.6 s, app served at `/vue-expense-recorder/` with HTTP 200.
+- `npm run build`: PASS in ~9.7 s; PWA v2.0.0 generateSW, precache **67 entries / 46,512.33 KiB** (was 58 entries before Vite 8 due to changed Rolldown chunking). Known warnings: >500 kB chunk, ineffective dynamic import of `currencies.json`, and pre-existing malformed `<head>` in `index.html`.
+- `npm run preview`: served `/vue-expense-recorder/`, `sw.js`, and `manifest.webmanifest` with HTTP 200.
+- `npm run type-check` PASS; `npm run test:unit` PASS (88 tests / 14 files); `npm audit --omit=dev` still only lists defu/nanoid via radix-vue/reka-ui.
+- Revert: restore `package.json`/`package-lock.json` to the T0.9 commit or pin `vite@5.2.8`, `@vitejs/plugin-vue@5.0.4`, `vite-plugin-vue-devtools@7.0.25`, and `typescript@5.4.3`.
 
 ## Recommended order
 

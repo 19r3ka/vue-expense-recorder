@@ -16,10 +16,10 @@ This file is the entry point for any AI agent or human working in `vue-expense-r
 ## Non-negotiables
 
 - Start only tasks listed in `MAP.md` §6, in the order shown. If none fits, stop and ask the owner.
-- One task, one branch, one PR. The owner merges. Agents never merge, never force-push, and never run destructive git commands.
+- Consecutive MAP §6 tasks share one branch and one PR. Continue on the active branch; do not open a new PR or wait for the owner per micro-task. The owner merges. Agents never merge, never force-push, and never run destructive git commands.
 - Never commit or push to `main` or `master`. Branch prefix must be `feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, or `test/`.
 - Never edit `.github/workflows` or other owner-controlled CI. CI changes need a scheduled task and owner control.
-- Do not change tools, dependencies, formatter/linter settings, or major versions outside a scheduled `MAP.md` §6/§7 task. Tool changes are separate PRs with the required evidence.
+- Do not change tools, dependencies, formatter/linter settings, or major versions outside a scheduled `MAP.md` §6/§7 task. Tool changes stay in separate commits with the required evidence (own PR only when owner feedback is needed).
 - Change only the files listed in the slice contract's `ALLOWED_FILES`. If another file must change, stop, add it to `MAP.md` §9 as a blocker, and wait for the owner.
 - Docs-only maintenance outside `MAP.md` §6 needs owner approval and a `docs/` branch.
 - Never weaken, delete, or rewrite existing test assertions to get green. Add characterization tests before changing behavior.
@@ -28,12 +28,12 @@ This file is the entry point for any AI agent or human working in `vue-expense-r
 ## Session checklist
 
 1. Read `MAP.md` §2 (locked decisions), §6 (tasks), §7 (tool decisions), and §9 (blockers).
-2. Pick exactly one task ID from `MAP.md` §6, in order. Stop and ask if none fits.
-3. Sync and branch:
+2. Pick the next task ID from `MAP.md` §6, in order. Stop and ask if none fits.
+3. Continue on the active batch branch if one exists and its PR is unmerged; otherwise sync and branch:
 
    ```sh
    git switch main && git pull
-   git switch -c <type>/<id>-<slug>
+   git switch -c <type>/<batch>-<slug>
    ```
 
 4. Run Gate B on the branch:
@@ -53,9 +53,9 @@ This file is the entry point for any AI agent or human working in `vue-expense-r
    - `INVARIANTS`: public signatures, IndexedDB schema version, export format, existing test assertions
    - `VERIFY_CMD`: the task's verify command, or `npm run type-check && npm run test:unit && npm run build`
 
-6. Make the change within `ALLOWED_FILES`, run `VERIFY_CMD`, commit only the changed paths, push the branch, open the PR, and end the session. The next task starts fresh from step 1.
+6. Make the change within `ALLOWED_FILES`, run `VERIFY_CMD`, commit only the changed paths, push the batch branch, and update the existing PR (or open one if none exists). Then continue with the next `MAP.md` §6 task on the same branch unless owner feedback or a real blocker is required.
 
-Do not ask the owner to repeat "go" for a task already scheduled in `MAP.md` §6. Owner gates remain for out-of-scope files, destructive actions, May tool changes, and approvals required by the harness.
+Do not ask the owner to repeat "go" for a task already scheduled in `MAP.md` §6, and do not wait for a merge between tasks in the same batch. Owner gates remain for out-of-scope files, destructive actions, May tool changes, and approvals required by the harness.
 
 ## Commands and gates
 

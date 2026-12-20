@@ -6,7 +6,7 @@
 
 1. **Automate everything deterministic.** Formatting, linting, types, tests, build, bundle size, secret scanning, and dependency audit run as tools, never as AI work.
 2. **AI only for non-deterministic work:** runtime category suggestions (MAP T7.2) and drafted code inside a slice contract. Humans decide invariants and merges.
-3. **One task, one branch, one PR.** The owner merges. Agents never merge and never edit CI.
+3. **Batch tasks on one branch.** Consecutive MAP §6 tasks share one branch and one PR. Continue coding on the active branch while it passes verification; do not open a new PR or wait for the owner between micro-tasks. Open or update a PR at a real decision point or when the batch is ready for review. The owner merges. Agents never merge and never edit CI.
 4. **Bounded slices.** No module rewrites in one pass.
 5. **Only scheduled work.** Start only tasks listed in MAP §6, in order. Tool changes follow MAP §7. Anything else goes to MAP §10 as an open decision.
 
@@ -65,8 +65,8 @@ Before changing behavior, add tests that pin the current behavior of the touched
 ## 5. Session start (humans and agents)
 
 1. Read `MAP.md` §2 (locked decisions), §6 (tasks), §7 (tool decisions), and §9 (blockers).
-2. Pick exactly one task ID listed in MAP §6. If none fits, stop and ask the owner.
-3. `git switch main && git pull && git switch -c <type>/<id>-<slug>`, where `<type>` is one of `feat`, `fix`, `docs`, `chore`, `refactor`, `test`. Never work on `main` or `master`. (For example, `fix/T0.1-dashboard-narrowing`.)
+2. Pick the next task ID listed in MAP §6. If none fits, stop and ask the owner.
+3. Continue on the active batch branch if one exists and its PR is unmerged; otherwise `git switch main && git pull && git switch -c <type>/<batch>-<slug>`, where `<type>` is one of `feat`, `fix`, `docs`, `chore`, `refactor`, `test`. Never work on `main` or `master`. (For example, `fix/T0.1-dashboard-narrowing`.)
 4. Run Gate B. If it fails and the task is not the baseline fix, stop.
 5. Write the slice contract (§3) and proceed. No separate confirmation gate for tasks already listed in MAP §6. Stop only for files outside `ALLOWED_FILES`, destructive git steps, May tool changes, or approvals required by the harness.
 6. Make the change within `ALLOWED_FILES`. Run `VERIFY_CMD`.
@@ -77,7 +77,7 @@ A task that changes a tool, a major version, or a formatter or linter setting mu
 
 1. Cite its MAP §7 row, which states whether the change is a Must or a May.
 2. For a May: have the evidence file in `docs/` (benchmark, audit, or feasibility note) committed in the same PR or an earlier one, and get owner "go" against the threshold in MAP §10.
-3. Keep the tool change separate from feature work, in its own PR.
+3. Keep the tool change separate from feature work (its own commit; its own PR only when owner feedback is needed).
 4. Record what changed and how to revert it in `docs/versions.md`.
 
 ## 7. Failure handling
@@ -89,8 +89,9 @@ A task that changes a tool, a major version, or a formatter or linter setting mu
 
 ## 8. Finish
 
-- Commit, push, open the PR, and end the session. The next task starts fresh from §5.
-- The owner reviews and merges.
+- Commit and push to the active batch branch. Update the single batch PR with the slice contracts, commit subjects, and check results.
+- Continue to the next MAP §6 task on the same branch unless owner feedback or a real blocker is required. Do not wait for a merge between tasks in the same batch.
+- The owner reviews and merges the batch.
 
 ## 9. Open items before this protocol is final
 
