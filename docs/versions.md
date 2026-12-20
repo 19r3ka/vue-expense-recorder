@@ -6,7 +6,7 @@ Audit for T0.8 on `main` @ `fddf9b6` (run with `npm outdated`, `npm view`, and u
 
 | Package           | package.json | Installed | Wanted | Latest                   | Candidate           |
 | ----------------- | ------------ | --------- | ------ | ------------------------ | ------------------- |
-| `vite-plugin-pwa` | `^1.2.0`     | 1.2.0     | 1.3.0  | 2.0.0                    | T0.9                |
+| `vite-plugin-pwa` | `^2.0.0`     | 2.0.0     | 2.0.0  | 2.0.0                    | T0.9 done           |
 | `vite`            | `^5.1.6`     | 5.2.8     | 5.4.21 | 8.4.4                    | T0.10               |
 | `vitest`          | `^4.0.16`    | 4.0.16    | 4.1.12 | 5.1.2                    | after Vite          |
 | `vue-tsc`         | `^2.0.6`     | 2.0.7     | 2.2.12 | 3.4.3                    | before/with TS work |
@@ -20,6 +20,13 @@ Audit for T0.8 on `main` @ `fddf9b6` (run with `npm outdated`, `npm view`, and u
 - v2.0.0 release raises the `@vite-pwa/assets-generator` peer to `^2.0.0`.
 - T0.9 must still check the advisory range and confirm 2.0.0 is unaffected; verify build, service worker registration, offline preview, and precache size.
 - Sources: release v2.0.0 and `README.md` at tag v2.0.0 — https://github.com/vite-pwa/vite-plugin-pwa/releases/tag/v2.0.0, https://github.com/vite-pwa/vite-plugin-pwa/blob/v2.0.0/README.md (retrieved 2026-12-19).
+
+#### T0.9 upgrade record (2026-12-19)
+
+- Installed `vite-plugin-pwa@2.0.0` (latest published; no 2.1.x exists on npm). `npm audit --omit=dev` after upgrade lists no `vite-plugin-pwa` or `workbox-*` findings (only defu/nanoid via runtime radix-vue/reka-ui remain). The MAP's cited 2.0.0–2.1.7 range does not match the registry/audit result; flag for reconciliation.
+- `npm run build` PASS with PWA v2.0.0, generateSW mode.
+- Precache size: **58 entries, 46,524.21 KiB** (includes 13 `assets/*` entries plus index, registerSW, manifest, tesseract assets).
+- `npm run preview` served `/vue-expense-recorder/`, `index.html`, `sw.js`, `registerSW.js`, and `manifest.webmanifest` with HTTP 200. Generated `registerSW.js` registers `/vue-expense-recorder/sw.js`; all 58 precache URLs exist under `dist/` (no missing entries). No headless browser is installed in the sandbox, so the browser-level offline reload/install prompt was not exercised.
 
 ### Vite 5 -> 8
 
