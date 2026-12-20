@@ -1,0 +1,61 @@
+# Dependency version audit — 2026-12-19
+
+Audit for T0.8 on `main` @ `fddf9b6` (run with `npm outdated`, `npm view`, and upstream migration/release notes). No package changes were made in this task.
+
+## Current vs latest
+
+| Package           | package.json | Installed | Wanted | Latest                   | Candidate           |
+| ----------------- | ------------ | --------- | ------ | ------------------------ | ------------------- |
+| `vite-plugin-pwa` | `^1.2.0`     | 1.2.0     | 1.3.0  | 2.0.0                    | T0.9                |
+| `vite`            | `^5.1.6`     | 5.2.8     | 5.4.21 | 8.4.4                    | T0.10               |
+| `vitest`          | `^4.0.16`    | 4.0.16    | 4.1.12 | 5.1.2                    | after Vite          |
+| `vue-tsc`         | `^2.0.6`     | 2.0.7     | 2.2.12 | 3.4.3                    | before/with TS work |
+| `typescript`      | `~5.4.0`     | 5.4.3     | 5.4.5  | 7.1.2 (6.0.3 latest 6.x) | T0.12 only          |
+
+## Breaking changes that apply
+
+### `vite-plugin-pwa` 1.2.0 -> 2.0.0
+
+- v2.0.0 requires Node >= 20.19.0. Peer Vite range is 3.1 through 8, so it can land before or after Vite 8.
+- v2.0.0 release raises the `@vite-pwa/assets-generator` peer to `^2.0.0`.
+- T0.9 must still check the advisory range and confirm 2.0.0 is unaffected; verify build, service worker registration, offline preview, and precache size.
+- Sources: release v2.0.0 and `README.md` at tag v2.0.0 — https://github.com/vite-pwa/vite-plugin-pwa/releases/tag/v2.0.0, https://github.com/vite-pwa/vite-plugin-pwa/blob/v2.0.0/README.md (retrieved 2026-12-19).
+
+### Vite 5 -> 8
+
+- Vite 6: Environment API internal refactor; custom `resolve.conditions` must include new defaults (this project does not set it); JSON stringify defaults to `'auto'`; more HTML asset references supported.
+- Vite 7: Node 20.19+ / 22.12+ required (Node 18 dropped); default `build.target` is `baseline-widely-available` (this project overrides with `target: 'esnext'`); Sass legacy API and `splitVendorChunkPlugin` removed (neither is used).
+- Vite 8: Rolldown replaces Rollup and Oxc replaces esbuild for transforms/minification/dependency optimization; `optimizeDeps.esbuildOptions` is deprecated in favor of `rolldownOptions` (not used here); CSS minification moves to Lightning CSS by default; CJS interop is more consistent; default browser target updates again.
+- Main migration risk is plugin compatibility, not `vite.config.ts`: `@vitejs/plugin-vue` 5.0.4 peers only on Vite 5, so pair Vite 8 with `@vitejs/plugin-vue` 6.1.2 (peer Vite 5–8). `vite-plugin-vue-devtools` 8.2.1 peers on Vite 6–8 (currently 7.0.25). `base`, alias, `build.target: 'esnext'`, and `outDir` need no Vite 8 migration.
+- Sources: Vite migration guides for v5->v6, v6->v7, v7->v8 — https://github.com/vitejs/vite/blob/v6.0.0/docs/guide/migration.md, https://github.com/vitejs/vite/blob/v7.0.0/docs/guide/migration.md, https://github.com/vitejs/vite/blob/main/docs/guide/migration.md (retrieved 2026-12-19).
+
+### Vitest 4 -> 5
+
+- Vitest 5 requires Node 22.12+ and Vite 6.4+ (peer `vite` ^6.4 || ^7 || ^8). Local Node is 24.x, so this is compatible once Vite is upgraded. `@vitest/coverage-v8` must move to 5.1.2 alongside Vitest.
+- Breaking changes that may apply: mocks are cleared by default before each test; `sequential` test/suite options removed (use `concurrent: false`); `toHaveTextContent` is strict (use `toMatchTextContent`); config lookup no longer searches ancestor directories; hoistable methods must be top-level; default `attachmentsDir` moves to `.vitest/attachments/`; inline `expect`/runner changes. This project does not use `sequential`, `test.for`, `toHaveTextContent`, or attachments; review mock-dependent tests when upgrading.
+- Source: Vitest v5.0.0 release notes — https://github.com/vitest-dev/vitest/releases/tag/v5.0.0 (retrieved 2026-12-19).
+
+### `vue-tsc` 2 -> 3
+
+- v3 drops Vue 2 and `vue-class-component` (not used here); hybrid mode is always on; new optional TSConfig strictness flags (`strictSlotChildren`, `strictVModel`, `strictCssModules`, `resolveStyleImports`); VS Code setting names changed; v3 requires TypeScript >= 5.0. The project is Vue 3 only, so the main concerns are verifying `vue-tsc --build --force` and `.vue` diagnostics.
+- Source: language-tools v3.0.0 release — https://github.com/vuejs/language-tools/releases/tag/v3.0.0 (retrieved 2026-12-19).
+
+### TypeScript 5.4 -> 6/7
+
+- TypeScript 6.0 is the final JavaScript-based release and introduces default/deprecation changes (including `strict` true by default, `module` default `esnext`, `types` default `[]`, `rootDir` default `./`; `module` where `namespace` is expected is a hard deprecation; options deprecated in 6 are removed in 7).
+- TypeScript 7.x is the Go-native compiler: much faster builds, adopts TS 6 defaults, and turns deprecated flags/constructs into hard errors. It does not support `baseUrl`; this repo sets `baseUrl` in `tsconfig.json` and `tsconfig.app.json`.
+- `vue-tsc` support for TS 7 is the open toolchain question and is the purpose of T0.12. Do not upgrade TypeScript in T0.8; keep `~5.4.0` until T0.12 reports.
+- Sources: TypeScript 6.0 and 7.0 release announcements — https://devblogs.microsoft.com/typescript/announcing-typescript-6-0/ and https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/ (retrieved via search snippets, 2026-12-19).
+
+## Recommended order
+
+1. **T0.9 — `vite-plugin-pwa` 2.0.0**: check advisory range first, then upgrade and verify build/offline/precache. Node requirement is already met locally (Node 24).
+2. **T0.10 — Vite 8.4.4**: upgrade Vite together with compatible plugins (`@vitejs/plugin-vue` 6.1.2, `vite-plugin-vue-devtools` 8.2.1 if kept); verify dev, build, preview, and unit tests. Ensure CI/deploy Node is >= 20.19.
+3. **Vitest 5.1.2**: after Vite is on >= 6.4; move `@vitest/coverage-v8` to 5.1.2 and run the full test suite, checking mock-dependent tests.
+4. **`vue-tsc` 3.4.3**: upgrade separately after Vite/Vitest (peer TypeScript >= 5.0), verify `npm run type-check` and Vue diagnostics.
+5. **TypeScript**: defer to **T0.12** feasibility study; do not adopt TS 6/7 yet. If TS 7 is later approved, replace `baseUrl` usage and re-verify `vue-tsc` before changing the compiler major.
+
+## Notes
+
+- `npm outdated` also lists other packages outside this task's scope (e.g. ESLint 10, Pinia 4, Vue Router 5); do not bundle them with T0.8/T0.9/T0.10.
+- Local Node is 24.x; the deploy workflow still uses Node 20 (tracked in MAP §10 item 11) and must be >= 20.19 for Vite 7/8 and PWA 2.
