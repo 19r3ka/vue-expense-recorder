@@ -22,7 +22,7 @@ import { useFormatting } from '@/composables/formatting/useFormattingProvider'
 import { LMap, LTileLayer, LMarker } from '@vue-leaflet/vue-leaflet'
 import L from 'leaflet'
 import { Button } from '@/components/ui/button'
-import { toCamelCase } from '@/utils/stringUtils'
+import { getCategoryLabel } from '@/utils/categoryLabel'
 
 const props = defineProps<{
   expense: Expense
@@ -50,7 +50,7 @@ const iconMap: Record<string, FunctionalComponent> = {
 
 const getIcon = (category: string) => iconMap[category] || Receipt
 
-const categoryLabel = computed(() => t(`categories.${toCamelCase(props.expense.category)}`))
+const categoryLabel = computed(() => getCategoryLabel(props.expense.category, t))
 const isItemized = computed(() => props.expense.items && props.expense.items.length > 0)
 
 const formatDate = (dateStr: string) => {

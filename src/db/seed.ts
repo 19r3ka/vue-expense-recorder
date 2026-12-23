@@ -180,12 +180,13 @@ export function generateSeedExpenses(
       nowMs - Math.floor((index / count) * windowMs) - Math.floor(rng() * 24 * 60 * 60 * 1000)
     )
     const date = new Date(Math.min(occurredAt.getTime(), nowMs)).toISOString()
-    const withLocation = template.location && rng() < 0.5
+    const baseLocation = template.location ?? LOME
+    const withLocation = rng() < 0.75
     const location = withLocation
       ? {
-          latitude: round2(template.location!.latitude + (rng() - 0.5) * 0.01),
-          longitude: round2(template.location!.longitude + (rng() - 0.5) * 0.01),
-          label: template.location!.label
+          latitude: Number((baseLocation.latitude + (rng() - 0.5) * 0.04).toFixed(5)),
+          longitude: Number((baseLocation.longitude + (rng() - 0.5) * 0.04).toFixed(5)),
+          label: baseLocation.label
         }
       : undefined
 

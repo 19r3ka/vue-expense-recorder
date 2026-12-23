@@ -4,11 +4,15 @@ import L from 'leaflet'
 import 'leaflet.markercluster'
 import type { Expense } from '@/schemas/expense.schema'
 import { format } from 'date-fns'
+import { useI18n } from 'vue-i18n'
+import { getCategoryLabel } from '@/utils/categoryLabel'
 
 const props = defineProps<{
   expenses: Expense[]
   map: L.Map | null
 }>()
+
+const { t } = useI18n()
 
 let clusterGroup: L.MarkerClusterGroup | null = null
 
@@ -27,7 +31,7 @@ const categoryColors: Record<string, string> = {
 }
 
 const fixLeafletIcon = () => {
-  // @ts-ignore
+  // @ts-expect-error - Leaflet's internal icon URL field is not in its public types
   delete L.Icon.Default.prototype._getIconUrl
   L.Icon.Default.mergeOptions({
     iconRetinaUrl: new URL('leaflet/dist/images/marker-icon-2x.png', import.meta.url).href,
@@ -46,7 +50,7 @@ const updateMarkers = () => {
     if (!expense.location) return
 
     const marker = L.marker([expense.location.latitude, expense.location.longitude], {
-      // @ts-ignore
+      // @ts-expect-error - custom marker option consumed by the cluster icon renderer
       category: expense.category
     })
 
@@ -56,7 +60,7 @@ const updateMarkers = () => {
           ${expense.description}
         </h4>
         <div class="space-y-1.5 text-xs text-slate-600">
-          <div><span class="font-semibold">Category:</span> ${expense.category}</div>
+          <div><span class="font-semibold">Category:</span> ${getCategoryLabel(expense.category, t)}</div>
           <div><span class="font-semibold">Date:</span> ${format(new Date(expense.date), 'MMM dd, yyyy')}</div>
           <div class="mt-2 text-sm font-bold text-blue-600">
             ${expense.amount} ${expense.currency}
@@ -106,7 +110,9 @@ onMounted(() => {
     },
     // Standard cluster options
     showCoverageOnHover: false,
-    zoomToBoundsOnClick: true
+    zoomToBoundsOnClick: true,
+    spiderfyOnMaxZoom: true,
+    disableClusteringAtZoom: 16
   })
 
   if (props.map && clusterGroup) {

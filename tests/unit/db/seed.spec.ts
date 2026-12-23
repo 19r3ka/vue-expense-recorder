@@ -61,7 +61,11 @@ describe('expense seeding', () => {
       expect(date).toBeGreaterThanOrEqual(fixedNow.getTime() - 91 * 24 * 60 * 60 * 1000)
     }
 
-    expect(expenses.some((e) => Boolean(e.location))).toBe(true)
+    const located = expenses.filter((e) => Boolean(e.location))
+    expect(located.length).toBeGreaterThanOrEqual(50)
+    expect(
+      new Set(located.map((e) => `${e.location!.latitude},${e.location!.longitude}`)).size
+    ).toBeGreaterThan(20)
   })
 
   it('generates random non-XOF currencies when requested', () => {

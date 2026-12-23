@@ -1,14 +1,20 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import TransactionItem from './TransactionItem.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import { Camera } from 'lucide-vue-next'
 import type { Expense } from '@/schemas/expense.schema'
 
-defineProps<{
+const props = defineProps<{
   expenses: Expense[]
+  viewAll?: boolean
 }>()
 
-defineEmits(['add-expense', 'edit-expense', 'focus-expense'])
+const emit = defineEmits(['add-expense', 'edit-expense', 'focus-expense', 'toggle-view-all'])
+
+const sortedExpenses = computed(() =>
+  [...props.expenses].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+)
 </script>
 
 <template>
@@ -23,18 +29,16 @@ defineEmits(['add-expense', 'edit-expense', 'focus-expense'])
       <div class="flex items-center gap-3">
         <button
           class="text-[9px] font-bold text-muted-foreground hover:text-primary transition-colors uppercase tracking-widest"
+          @click="emit('toggle-view-all')"
         >
-          View All
+          {{ viewAll ? 'View Month' : 'View All' }}
         </button>
       </div>
     </div>
 
-    <div
-      v-if="expenses && expenses.length > 0"
-      class="flex flex-col w-full divide-y divide-border/50"
-    >
+    <div v-if="sortedExpenses.length > 0" class="flex flex-col w-full divide-y divide-border/50">
       <TransactionItem
-        v-for="expense in expenses"
+        v-for="expense in sortedExpenses"
         :key="expense.id"
         :expense="expense"
         @edit="$emit('edit-expense', $event)"

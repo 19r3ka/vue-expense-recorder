@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Dialog, DialogPanel, DialogTitle, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import { getCategoryLabel } from '@/utils/categoryLabel'
 import { Zap, X, ChevronRight } from 'lucide-vue-next'
 import { Category } from '@/data/categories'
 import { useAnalyticsStore } from '@/stores/analytics'
@@ -20,6 +22,7 @@ defineProps<{
 
 const emit = defineEmits(['close'])
 
+const { t } = useI18n()
 const analyticsStore = useAnalyticsStore()
 
 const amount = ref<number | undefined>(undefined)
@@ -113,8 +116,9 @@ function handleClose() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
+                        <SelectItem value="All">All categories</SelectItem>
                         <SelectItem v-for="cat in Object.values(Category)" :key="cat" :value="cat">
-                          {{ cat }}
+                          {{ getCategoryLabel(cat, t) }}
                         </SelectItem>
                       </SelectContent>
                     </Select>

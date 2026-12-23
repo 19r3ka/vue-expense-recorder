@@ -15,7 +15,9 @@ import {
   Lightbulb
 } from 'lucide-vue-next'
 import { ref, onMounted, computed, watch, nextTick } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { format, subMonths, addMonths } from 'date-fns'
+import { getCategoryLabel } from '@/utils/categoryLabel'
 import { useExpensesStore } from '@/stores/expenses'
 import { useBudgetsStore } from '@/stores/budgets'
 import { useSettingsStore } from '@/stores/settings'
@@ -35,6 +37,7 @@ import SetupModal from '@/components/onboarding/SetupModal.vue'
 
 const emit = defineEmits(['add-expense'])
 
+const { t } = useI18n()
 const store = useExpensesStore()
 const budgetStore = useBudgetsStore()
 const draftsStore = useDraftsStore()
@@ -47,7 +50,11 @@ const formattedDate = computed(() => format(currentDate.value, 'MMMM yyyy'))
 const isSimulatorOpen = ref(false)
 const selectedExpense = ref<Expense | null>(null)
 const isEditDrawerOpen = ref(false)
+const showAllTransactions = ref(false)
 const viewMode = ref<'list' | 'map'>('list')
+const displayedTransactions = computed(() =>
+  showAllTransactions.value ? store.expenses : activeSummary.value?.expenses ?? []
+)
 const mapZoom = ref(12)
 const mapCenter = ref<[number, number]>([0, 0])
 const ledgerMapRef = ref<InstanceType<typeof LMap> | null>(null)
@@ -296,7 +303,7 @@ function onInteractionEnd() {
             class="p-2 rounded-xl bg-rose-500/5 border border-rose-500/20 text-center"
           >
             <span class="block text-[8px] uppercase text-rose-400 font-bold truncate">{{
-              cat.name
+              getCategoryLabel(cat.name, t)
             }}</span>
             <span class="block text-[10px] font-mono text-rose-200 tabular-nums"
               >+${{ cat.variance.toFixed(0) }}</span
@@ -365,10 +372,12 @@ function onInteractionEnd() {
       <Transition mode="out-in" name="fade">
         <div v-if="viewMode === 'list' && activeSummary" key="list">
           <TransactionList
-            :expenses="activeSummary.expenses"
+            :expenses="displayedTransactions"
+            :view-all="showAllTransactions"
             @add-expense="emit('add-expense')"
             @edit-expense="handleEditExpense"
             @focus-expense="handleFocusExpense"
+            @toggle-view-all="showAllTransactions = !showAllTransactions"
           />
         </div>
         <div v-else-if="viewMode === 'map' && activeSummary" key="map" class="px-4 h-[500px]">

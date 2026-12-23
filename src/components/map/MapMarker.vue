@@ -3,10 +3,14 @@ import { LMarker, LPopup } from '@vue-leaflet/vue-leaflet'
 import { Calendar, Tag } from 'lucide-vue-next'
 import type { Expense } from '@/schemas/expense.schema'
 import { format } from 'date-fns'
+import { useI18n } from 'vue-i18n'
+import { getCategoryLabel } from '@/utils/categoryLabel'
 
 defineProps<{
   expense: Expense
 }>()
+
+const { t } = useI18n()
 </script>
 
 <template>
@@ -22,7 +26,7 @@ defineProps<{
         <div class="space-y-1.5 text-xs text-slate-600">
           <div class="flex items-center gap-2">
             <Tag class="h-3 w-3" />
-            <span>{{ expense.category }}</span>
+            <span>{{ getCategoryLabel(expense.category, t) }}</span>
           </div>
           <div class="flex items-center gap-2">
             <Calendar class="h-3 w-3" />
