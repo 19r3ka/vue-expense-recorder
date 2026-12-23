@@ -37,6 +37,10 @@ export default {
           highlight: '#18181b',
           foreground: '#f1f5f9'
         },
+        popover: {
+          DEFAULT: '#121217',
+          foreground: '#f1f5f9'
+        },
         success: '#10b981',
         health: '#86efac', // Sage Green for 165cm BMI Goal tracking
         danger: '#f43f5e',
