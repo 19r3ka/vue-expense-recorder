@@ -7,6 +7,9 @@ import 'leaflet.markercluster/dist/MarkerCluster.Default.css'
 import i18n from './plugins/i18n'
 import pinia from './plugins/pinia'
 import router from './router'
+import { installDevClientLog } from './utils/devClientLog'
+
+installDevClientLog()
 
 const app = createApp(App)
 app.use(pinia)
