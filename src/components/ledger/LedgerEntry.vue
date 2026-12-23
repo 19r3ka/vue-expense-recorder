@@ -71,9 +71,15 @@ function removeItem(index: number) {
   items.value.splice(index, 1)
 }
 
+function toNumber(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  return Number.isFinite(n) ? n : 0
+}
+
 function handleTotalInput(item: ExpenseItem) {
-  // If user edits total directly, we keep quantity (usually 1) and update unitPrice
-  item.unitPrice = Number((item.total / (item.quantity || 1)).toFixed(2))
+  // If user edits total directly, normalize empty/invalid input and update unitPrice.
+  item.total = toNumber(item.total)
+  item.unitPrice = Number((item.total / (toNumber(item.quantity) || 1)).toFixed(2))
 }
 
 function handleDescriptionBlur(item: ExpenseItem) {
@@ -91,7 +97,7 @@ function handleDescriptionBlur(item: ExpenseItem) {
 // Category Display Helper
 const getCategoryLabel = (cat: string) => t(`categories.${toCamelCase(cat)}`)
 
-const itemsTotal = computed(() => items.value.reduce((sum, item) => sum + item.total, 0))
+const itemsTotal = computed(() => items.value.reduce((sum, item) => sum + toNumber(item.total), 0))
 </script>
 
 <template>

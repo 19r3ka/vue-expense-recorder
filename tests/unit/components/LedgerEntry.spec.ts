@@ -166,6 +166,26 @@ describe('LedgerEntry.vue', () => {
     expect(wrapper.text()).toContain('17.00')
   })
 
+  it('handles a cleared total without crashing and treats empty as zero', async () => {
+    const items = [
+      { id: '1', description: 'Test', category: 'Other', quantity: 1, unitPrice: 10, total: 10 }
+    ] as unknown as ExpenseItem[]
+    const wrapper = mount(LedgerEntry, {
+      props: { modelValue: items },
+      global: { plugins: [i18n], stubs: { Combobox: true, TransitionRoot: true } }
+    })
+
+    const totalInput = wrapper.find('input[type="number"]')
+    await totalInput.setValue('')
+    await totalInput.trigger('input')
+
+    expect(wrapper.text()).toContain('0.00')
+    const emitted = wrapper.emitted('update:modelValue')
+    const lastEmitted = emitted![emitted!.length - 1][0] as ExpenseItem[]
+    expect(lastEmitted[0].total).toBe(0)
+    expect(lastEmitted[0].unitPrice).toBe(0)
+  })
+
   it('does not overwrite a non-Other category on description blur', async () => {
     const items = [
       { id: '1', description: 'uber', category: 'Food', quantity: 1, unitPrice: 10, total: 10 }

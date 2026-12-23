@@ -282,5 +282,8 @@ export const useExpensesStore = defineStore('expenses', () => {
 // Helper for calculating total from items
 export function calculateExpenseTotal(items: Expense['items']): number {
   if (!items || items.length === 0) return 0
-  return items.reduce((sum, item) => sum + item.total, 0)
+  return items.reduce((sum, item) => {
+    const total = Number(item.total)
+    return sum + (Number.isFinite(total) ? total : 0)
+  }, 0)
 }

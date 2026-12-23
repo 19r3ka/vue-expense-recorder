@@ -49,6 +49,9 @@ const draftsStore = useDraftsStore()
 const { deriveMainCategory } = useAutoCategorization()
 const { scanImage, isScanning, progress, status: ocrStatus } = useOCR()
 
+const lastAutoDescription = ref<string | null>(null)
+const lastAutoCategory = ref<string | null>(null)
+
 const form = ref({
   description: '',
   category: '',
@@ -196,22 +199,29 @@ const categoryItems = computed(() =>
   }))
 )
 
-// Auto-calculate total when items change
+function sharedItemCategory(items: ExpenseItem[]): Category | null {
+  const unique = [...new Set(items.map((item) => item.category).filter(Boolean))]
+  return unique.length === 1 ? (unique[0] as Category) : null
+}
+
+// Auto-calculate total and sync category when items change
 watch(
   () => form.value.items,
   (newItems) => {
-    if (form.value.entryMode === 'manual') {
-      if (newItems.length > 0) {
+    if (newItems.length > 0) {
+      if (form.value.entryMode === 'manual') {
         form.value.amount = calculateExpenseTotal(newItems)
-        if (!form.value.category) {
-          form.value.category = deriveMainCategory(newItems)
-        }
       }
-    } else {
-      // OCR Mode: Check balance but do not auto-update Total
-      // The user will use "Rebalance" to sync items to total
-      if (!form.value.category && newItems.length > 0) {
+
+      const sharedCategory = sharedItemCategory(newItems)
+      if (sharedCategory) {
+        if (!form.value.category || form.value.category === lastAutoCategory.value) {
+          form.value.category = sharedCategory
+          lastAutoCategory.value = sharedCategory
+        }
+      } else if (!form.value.category) {
         form.value.category = deriveMainCategory(newItems)
+        lastAutoCategory.value = form.value.category
       }
     }
   },
@@ -227,9 +237,14 @@ function handleGenerateDescription() {
 
   if (!form.value.description) {
     form.value.description = description
+    lastAutoDescription.value = description
     toast.success('Description updated')
   } else if (form.value.description === description) {
-    // Already matches
+    lastAutoDescription.value = description
+  } else if (form.value.description === lastAutoDescription.value) {
+    form.value.description = description
+    lastAutoDescription.value = description
+    toast.success('Description updated')
   } else {
     toast.warning('Description already set. Clear it to auto-generate.')
   }

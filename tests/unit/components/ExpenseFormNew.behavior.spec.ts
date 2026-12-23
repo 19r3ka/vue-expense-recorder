@@ -176,7 +176,7 @@ describe('ExpenseFormNew behavior', () => {
 
     expect((wrapper.find('#amount').element as HTMLInputElement).value).toBe('25')
     expect(wrapper.find('#amount').attributes('readonly')).toBeDefined()
-    expect(selects(wrapper)[1].props('modelValue')).toBe('Food')
+    expect(selects(wrapper)[1].props('modelValue')).toBe('Other')
 
     // User-selected category must not be overwritten by later item changes.
     selects(wrapper)[1].vm.$emit('update:modelValue', 'Housing')
@@ -208,6 +208,102 @@ describe('ExpenseFormNew behavior', () => {
 
     expect((wrapper.find('#amount').element as HTMLInputElement).value).toBe('25')
     expect(wrapper.find('#amount').attributes('readonly')).toBeUndefined()
+  })
+
+  it('auto-generates and refreshes the description for multiple items', async () => {
+    const wrapper = mountForm()
+    const ledger = wrapper.findComponent(LedgerEntry)
+    const items = [
+      {
+        id: 'i1',
+        description: 'Bonbon',
+        category: 'GiftDonation',
+        quantity: 1,
+        unitPrice: 2000,
+        total: 2000
+      },
+      {
+        id: 'i2',
+        description: 'Condoms',
+        category: 'HealthPersonalCare',
+        quantity: 1,
+        unitPrice: 500,
+        total: 500
+      }
+    ] as ExpenseItem[]
+
+    await ledger.vm.$emit('update:modelValue', items)
+    await nextTick()
+
+    const generateButton = wrapper.findAll('button').find((b) => b.text().includes('Auto-generate'))
+    expect(generateButton).toBeTruthy()
+    await generateButton!.trigger('click')
+    expect((wrapper.find('#description').element as HTMLInputElement).value).toBe(
+      'Bonbon & Condoms'
+    )
+
+    // An auto-generated description refreshes when the item list changes.
+    await ledger.vm.$emit('update:modelValue', [
+      items[0],
+      { ...items[1], description: 'Condoms Plus' }
+    ])
+    await nextTick()
+    await generateButton!.trigger('click')
+    expect((wrapper.find('#description').element as HTMLInputElement).value).toBe(
+      'Bonbon & Condoms Plus'
+    )
+  })
+
+  it('reflects a shared item category in the expense category field', async () => {
+    const wrapper = mountForm()
+    const ledger = wrapper.findComponent(LedgerEntry)
+    const item = {
+      id: 'i1',
+      description: 'Gift',
+      category: 'GiftDonation',
+      quantity: 1,
+      unitPrice: 10,
+      total: 10
+    } as ExpenseItem
+
+    await ledger.vm.$emit('update:modelValue', [item, { ...item, id: 'i2' }])
+    await nextTick()
+    expect(selects(wrapper)[1].props('modelValue')).toBe('GiftDonation')
+
+    await ledger.vm.$emit('update:modelValue', [
+      { ...item, category: 'HealthPersonalCare' },
+      { ...item, id: 'i2', category: 'HealthPersonalCare' }
+    ])
+    await nextTick()
+    expect(selects(wrapper)[1].props('modelValue')).toBe('HealthPersonalCare')
+  })
+
+  it('updates the form total from itemized totals including cleared input', async () => {
+    const wrapper = mountForm()
+    const addItemButton = wrapper.findAll('button').find((b) => b.text().includes('Add Item'))
+    expect(addItemButton).toBeTruthy()
+    await addItemButton!.trigger('click')
+    await addItemButton!.trigger('click')
+    await nextTick()
+
+    const ledger = wrapper.findComponent(LedgerEntry)
+    const totals = ledger.findAll('input[type="number"]')
+    expect(totals).toHaveLength(2)
+
+    await totals[0].setValue(2000)
+    await totals[0].trigger('input')
+    await nextTick()
+    expect((wrapper.find('#amount').element as HTMLInputElement).value).toBe('2000')
+
+    await totals[1].setValue(500)
+    await totals[1].trigger('input')
+    await nextTick()
+    expect((wrapper.find('#amount').element as HTMLInputElement).value).toBe('2500')
+
+    await totals[1].setValue('')
+    await totals[1].trigger('input')
+    await nextTick()
+    expect((wrapper.find('#amount').element as HTMLInputElement).value).toBe('2000')
   })
 
   it('OCR capture fills amount, currency, merchant and adds an adjustment item for positive delta', async () => {
