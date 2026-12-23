@@ -23,6 +23,16 @@ function truncate(text: string): string {
 export function installDevClientLog(): void {
   if (!import.meta.env.DEV || typeof window === 'undefined') return
 
+  // Avoid an old production/preview service worker serving a cached shell on the dev origin.
+  if ('serviceWorker' in navigator) {
+    void navigator.serviceWorker
+      .getRegistrations()
+      .then((registrations) =>
+        Promise.all(registrations.map((registration) => registration.unregister()))
+      )
+      .catch(() => {})
+  }
+
   const originals = {
     log: console.log.bind(console),
     warn: console.warn.bind(console),

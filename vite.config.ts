@@ -20,6 +20,21 @@ function clientLogPlugin(): Plugin {
     apply: 'serve',
     async configureServer(server) {
       await mkdir(LOG_DIR, { recursive: true })
+
+      // Lightweight request trace so we can tell whether the phone reached the dev server.
+      server.middlewares.use((req, _res, next) => {
+        const accept = String(req.headers.accept ?? '')
+        const ua = String(req.headers['user-agent'] ?? '').slice(0, 120)
+        if (req.method === 'GET' && accept.includes('text/html')) {
+          console.log(
+            `[dev-log] page ${req.url} from ${req.socket.remoteAddress ?? '?'} ua="${ua}"`
+          )
+        } else if (req.url?.startsWith('/__client-log')) {
+          console.log(`[dev-log] client-log ${req.method} from ${req.socket.remoteAddress ?? '?'}`)
+        }
+        next()
+      })
+
       server.middlewares.use('/__client-log', (req, res) => {
         if (req.method !== 'POST') {
           res.statusCode = 405
@@ -77,7 +92,7 @@ export default defineConfig({
     port: 4173,
     strictPort: true,
     watch: {
-      ignored: ['**/logs/**']
+      ignored: ['**/logs/**', '**/coverage/**', '**/dist/**']
     }
   },
   plugins: [
