@@ -2,22 +2,27 @@
 import { computed, ref, watch } from 'vue'
 import {
   Car,
-  ShoppingBag,
   Film,
   Dumbbell,
   Coffee,
   Leaf,
-  Cookie,
-  MoreHorizontal,
+  Shirt,
+  Gift,
+  Home,
+  Building2,
+  User,
+  Zap,
+  Receipt,
   Edit2
 } from 'lucide-vue-next'
 import type { Expense } from '@/schemas/expense.schema'
 import type { FunctionalComponent } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useFormatting } from '@/composables/formatting/useFormattingProvider'
-import { useHealthCorrelation } from '@/composables/health/useHealthCorrelation'
 import { LMap, LTileLayer, LMarker } from '@vue-leaflet/vue-leaflet'
 import L from 'leaflet'
 import { Button } from '@/components/ui/button'
+import { toCamelCase } from '@/utils/stringUtils'
 
 const props = defineProps<{
   expense: Expense
@@ -26,26 +31,27 @@ const props = defineProps<{
 const emit = defineEmits(['edit', 'focus'])
 
 const isOpen = ref(false)
+const { t } = useI18n()
 const { formatCurrency } = useFormatting()
-const { assessCategory, getHealthColor } = useHealthCorrelation()
 
 const iconMap: Record<string, FunctionalComponent> = {
-  Transport: Car,
-  Groceries: ShoppingBag,
+  Clothing: Shirt,
   Entertainment: Film,
-  Health: Dumbbell,
   Food: Coffee,
-  Other: MoreHorizontal,
-  Treats: Cookie
+  GiftDonation: Gift,
+  HealthPersonalCare: Dumbbell,
+  HouseholdSupply: Home,
+  Housing: Building2,
+  Personal: User,
+  Transportation: Car,
+  Utilities: Zap,
+  Other: Receipt
 }
 
-const getIcon = (category: string) => {
-  const key = Object.keys(iconMap).find((k) => category.includes(k)) || 'Other'
-  return iconMap[key]
-}
+const getIcon = (category: string) => iconMap[category] || Receipt
 
+const categoryLabel = computed(() => t(`categories.${toCamelCase(props.expense.category)}`))
 const isItemized = computed(() => props.expense.items && props.expense.items.length > 0)
-const healthGrade = computed(() => assessCategory(props.expense.category))
 
 const formatDate = (dateStr: string) => {
   return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
@@ -70,7 +76,7 @@ const remainingItemsCount = computed(() => {
 })
 
 const fixLeafletIcon = () => {
-  // @ts-ignore
+  // @ts-expect-error - Leaflet's internal icon URL field is not in its public types
   delete L.Icon.Default.prototype._getIconUrl
   L.Icon.Default.mergeOptions({
     iconRetinaUrl: new URL('leaflet/dist/images/marker-icon-2x.png', import.meta.url).href,
@@ -125,7 +131,7 @@ watch(isOpen, (newVal) => {
             >
           </div>
           <div class="flex items-center gap-1.5 text-[9px] text-muted-foreground font-mono">
-            <span :class="['uppercase', getHealthColor(healthGrade)]">{{ expense.category }}</span>
+            <span class="uppercase">{{ categoryLabel }}</span>
             <span class="block h-0.5 w-0.5 rounded-full bg-slate-600"></span>
             <span>{{
               isItemized && isOpen ? formatDate(expense.date) : formatTime(expense.date)
