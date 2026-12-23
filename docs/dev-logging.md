@@ -23,7 +23,9 @@ XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user enable --now expense-tracker
 
 `Linger=yes` is already set for `agent`, so the user service survives logout/reboot. Adjust the Node bin path in the unit if the fnm Node version changes.
 
-Phone URL: `http://192.168.1.80:5173/vue-expense-recorder/` (LAN) or `http://100.87.194.111:5173/vue-expense-recorder/` (Tailscale).
+Dev server port is pinned to `4173` (`strictPort: true`) to match the owner's localhost port forwarding.
+
+Phone URL: `http://localhost:4173/vue-expense-recorder/` through port forwarding, or `http://192.168.1.80:4173/vue-expense-recorder/` (LAN) / `http://100.87.194.111:4173/vue-expense-recorder/` (Tailscale).
 
 ## Agent commands
 

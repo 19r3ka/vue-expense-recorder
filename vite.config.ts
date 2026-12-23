@@ -74,6 +74,8 @@ function clientLogPlugin(): Plugin {
 export default defineConfig({
   base: '/vue-expense-recorder/', // Set base path to match repo name
   server: {
+    port: 4173,
+    strictPort: true,
     watch: {
       ignored: ['**/logs/**']
     }
