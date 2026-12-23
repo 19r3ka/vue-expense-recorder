@@ -388,7 +388,6 @@ function onInteractionEnd() {
               ref="ledgerMapRef"
               v-model:zoom="mapZoom"
               v-model:center="mapCenter"
-              :use-global-leaflet="false"
               :options="{ maxZoom: 19 }"
               class="h-full w-full"
               @movestart="onInteractionStart"

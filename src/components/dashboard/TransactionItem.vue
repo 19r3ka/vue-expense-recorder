@@ -205,7 +205,6 @@ watch(isOpen, (newVal) => {
           <l-map
             :zoom="15"
             :center="[expense.location.latitude, expense.location.longitude]"
-            :use-global-leaflet="false"
             :options="{
               dragging: false,
               zoomControl: false,
