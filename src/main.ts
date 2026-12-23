@@ -8,6 +8,7 @@ import i18n from './plugins/i18n'
 import pinia from './plugins/pinia'
 import router from './router'
 import { installDevClientLog } from './utils/devClientLog'
+import { maybeSeedFromDevUrl } from './utils/devSeed'
 
 installDevClientLog()
 
@@ -16,3 +17,7 @@ app.use(pinia)
 app.use(router)
 app.use(i18n)
 app.mount('#app')
+
+if (import.meta.env.DEV) {
+  void maybeSeedFromDevUrl()
+}

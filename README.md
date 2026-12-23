@@ -61,6 +61,7 @@ Do not fix these outside a scheduled task:
 - `npm run lint` rewrites files until T0.6 lands.
 
 - Dev logging for phone testing: `docs/dev-logging.md` (`logs/dev.log`, `logs/client.log`, systemd user unit in `deploy/expense-tracker-dev.service`).
+- Dev seed expenses: `docs/dev-seeding.md` (`/?seed=120` in dev; replaces only `seed-user` rows).
 
 ## Deployment
 
