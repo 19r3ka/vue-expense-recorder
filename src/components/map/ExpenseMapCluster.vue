@@ -46,10 +46,13 @@ const updateMarkers = () => {
   clusterGroup.clearLayers()
   fixLeafletIcon()
 
+  const markers: L.Marker[] = []
   props.expenses.forEach((expense) => {
     if (!expense.location) return
+    const { latitude, longitude } = expense.location
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return
 
-    const marker = L.marker([expense.location.latitude, expense.location.longitude], {
+    const marker = L.marker([latitude, longitude], {
       // @ts-expect-error - custom marker option consumed by the cluster icon renderer
       category: expense.category
     })
@@ -69,8 +72,9 @@ const updateMarkers = () => {
       </div>
     `
     marker.bindPopup(popupContent)
-    clusterGroup?.addLayer(marker)
+    markers.push(marker)
   })
+  clusterGroup.addLayers(markers)
 }
 
 onMounted(() => {
@@ -111,8 +115,7 @@ onMounted(() => {
     // Standard cluster options
     showCoverageOnHover: false,
     zoomToBoundsOnClick: true,
-    spiderfyOnMaxZoom: true,
-    disableClusteringAtZoom: 16
+    spiderfyOnMaxZoom: true
   })
 
   if (props.map && clusterGroup) {
