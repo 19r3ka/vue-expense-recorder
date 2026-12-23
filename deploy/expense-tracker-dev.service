@@ -1,0 +1,20 @@
+[Unit]
+Description=Vue Expense Recorder Vite dev server (phone testing)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/srv/agent/projects/vue-expense-recorder
+Environment=HOME=/srv/agent
+Environment=PATH=/srv/agent/.local/share/fnm/node-versions/v26.13.1/installation/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=NO_COLOR=1
+ExecStartPre=/usr/bin/mkdir -p /srv/agent/projects/vue-expense-recorder/logs
+ExecStart=/usr/bin/env npm run dev -- --host 0.0.0.0
+StandardOutput=append:/srv/agent/projects/vue-expense-recorder/logs/dev.log
+StandardError=append:/srv/agent/projects/vue-expense-recorder/logs/dev.log
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

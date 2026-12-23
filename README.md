@@ -60,6 +60,8 @@ Do not fix these outside a scheduled task:
 - The deploy workflow uses Node 20 while the local pin is Node 24.x. Tracked in `MAP.md` §10; CI is owner-controlled.
 - `npm run lint` rewrites files until T0.6 lands.
 
+- Dev logging for phone testing: `docs/dev-logging.md` (`logs/dev.log`, `logs/client.log`, systemd user unit in `deploy/expense-tracker-dev.service`).
+
 ## Deployment
 
 Pushing a `v*` tag triggers `.github/workflows/deploy`, which builds and publishes `dist/` to GitHub Pages. Branch pushes do not deploy.

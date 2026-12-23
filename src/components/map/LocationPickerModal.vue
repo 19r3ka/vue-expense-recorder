@@ -13,7 +13,7 @@ import L from 'leaflet'
 
 // Fix Leaflet marker icon issue
 const fixLeafletIcon = () => {
-  // @ts-ignore
+  // @ts-expect-error - Leaflet's internal icon URL field is not in its public types
   delete L.Icon.Default.prototype._getIconUrl
   L.Icon.Default.mergeOptions({
     iconRetinaUrl: new URL('leaflet/dist/images/marker-icon-2x.png', import.meta.url).href,
@@ -38,10 +38,42 @@ const markerPosition = ref<[number, number] | null>(null)
 const selectedLabel = ref('')
 const searchQuery = ref('')
 const mapRef = ref<{ leafletObject: L.Map } | null>(null)
+const hasUserInteracted = ref(false)
+const hasCenteredOnUser = ref(false)
+
+const isValidCoords = (value?: { latitude?: number; longitude?: number } | null): boolean => {
+  const lat = value?.latitude
+  const lng = value?.longitude
+  return (
+    typeof lat === 'number' &&
+    typeof lng === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lng) <= 180
+  )
+}
+
+const centerOnUser = () => {
+  if (!isValidCoords(coords.value)) return false
+  const lat = coords.value.latitude
+  const lng = coords.value.longitude
+  center.value = [lat, lng]
+  markerPosition.value = [lat, lng]
+  hasCenteredOnUser.value = true
+  return true
+}
 
 const debouncedSearch = useDebounceFn((query: string) => {
   search(query)
 }, 1000)
+
+// Geolocation often resolves after the modal opens; center once when it arrives
+// unless the user already has an initial location or has interacted with the map.
+watch(coords, () => {
+  if (!props.isOpen || props.initialLocation || hasUserInteracted.value) return
+  centerOnUser()
+})
 
 watch(searchQuery, (newQuery) => {
   if (newQuery.length >= 3) {
@@ -56,23 +88,27 @@ watch(
   async (isOpen) => {
     if (isOpen) {
       fixLeafletIcon()
+      hasUserInteracted.value = false
+      hasCenteredOnUser.value = false
       if (props.initialLocation) {
         center.value = [props.initialLocation.latitude, props.initialLocation.longitude]
         markerPosition.value = [props.initialLocation.latitude, props.initialLocation.longitude]
         selectedLabel.value = props.initialLocation.label || ''
         searchQuery.value = props.initialLocation.label || ''
-      } else {
+      } else if (!centerOnUser()) {
         const initial = await getInitialCenter(coords.value)
-        center.value = initial
-        markerPosition.value = initial
+        if (props.isOpen && !hasUserInteracted.value && !hasCenteredOnUser.value) {
+          center.value = initial
+          markerPosition.value = initial
+        }
       }
 
-      // Give Leaflet time to render after modal animation
+      // Give Leaflet time to render after modal animation/layout
       setTimeout(() => {
         if (mapRef.value?.leafletObject) {
           mapRef.value.leafletObject.invalidateSize()
         }
-      }, 400) // Increased delay slightly
+      }, 400)
     } else {
       // Reset on close
       searchQuery.value = ''
@@ -82,6 +118,7 @@ watch(
 )
 
 async function handleMapClick(e: L.LeafletMouseEvent) {
+  hasUserInteracted.value = true
   const { lat, lng } = e.latlng
   markerPosition.value = [lat, lng]
   const label = await reverseGeocode(lat, lng)
@@ -90,11 +127,18 @@ async function handleMapClick(e: L.LeafletMouseEvent) {
 }
 
 function selectSuggestion(suggestion: GeoLocation) {
+  hasUserInteracted.value = true
   center.value = [suggestion.latitude, suggestion.longitude]
   markerPosition.value = [suggestion.latitude, suggestion.longitude]
   selectedLabel.value = suggestion.label || ''
   searchQuery.value = suggestion.label || ''
   suggestions.value = []
+}
+
+function recenterOnUser() {
+  hasUserInteracted.value = false
+  if (!centerOnUser()) return
+  setTimeout(() => mapRef.value?.leafletObject?.invalidateSize(), 50)
 }
 
 function handleConfirm() {
@@ -124,123 +168,143 @@ function handleConfirm() {
         <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity" />
       </TransitionChild>
 
-      <div class="fixed inset-0 z-10 overflow-y-auto">
-        <div
-          class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0"
+      <div class="fixed inset-0 z-10 h-full w-full overflow-hidden">
+        <TransitionChild
+          as="template"
+          enter="ease-out duration-300"
+          enter-from="opacity-0"
+          enter-to="opacity-100"
+          leave="ease-in duration-200"
+          leave-from="opacity-100"
+          leave-to="opacity-0"
         >
-          <TransitionChild
-            as="template"
-            enter="ease-out duration-300"
-            enter-from="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-            enter-to="opacity-100 translate-y-0 sm:scale-100"
-            leave="ease-in duration-200"
-            leave-from="opacity-100 translate-y-0 sm:scale-100"
-            leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+          <DialogPanel
+            class="relative h-[100dvh] w-screen max-w-none overflow-hidden bg-slate-950 text-white shadow-xl"
           >
-            <DialogPanel
-              class="relative transform overflow-hidden rounded-2xl bg-white dark:bg-slate-900 text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-2xl"
-            >
-              <div class="px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
-                <div class="flex items-center justify-between mb-4">
-                  <DialogTitle
-                    as="h3"
-                    class="text-lg font-semibold leading-6 text-slate-900 dark:text-white"
-                  >
-                    Select Location
-                  </DialogTitle>
-                  <button @click="emit('close')" class="text-slate-400 hover:text-slate-500">
-                    <X class="h-6 w-6" />
-                  </button>
-                </div>
+            <DialogTitle as="h3" class="sr-only">Select Location</DialogTitle>
 
-                <!-- Search Bar -->
-                <div class="relative mb-4">
+            <!-- Full-screen map -->
+            <div class="absolute inset-0 z-0">
+              <l-map
+                v-if="isOpen"
+                ref="mapRef"
+                class="h-full w-full"
+                v-model:zoom="zoom"
+                v-model:center="center"
+                :use-global-leaflet="false"
+                :options="{ maxZoom: 19 }"
+                @click="handleMapClick"
+              >
+                <l-tile-layer
+                  url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                  layer-type="base"
+                  name="OpenStreetMap"
+                  :max-zoom="19"
+                  @tileerror="() => console.warn('Offline: Map tiles could not be loaded.')"
+                />
+                <l-marker v-if="markerPosition" :lat-lng="markerPosition" />
+              </l-map>
+            </div>
+
+            <!-- Top overlay: close + search -->
+            <div
+              class="pointer-events-none absolute inset-x-0 top-0 z-20 p-3 pt-[max(0.75rem,env(safe-area-inset-top))]"
+            >
+              <div class="pointer-events-auto flex items-start gap-2">
+                <button
+                  type="button"
+                  aria-label="Close map"
+                  @click="emit('close')"
+                  class="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-950/90 text-slate-200 shadow-lg backdrop-blur hover:bg-slate-800"
+                >
+                  <X class="h-5 w-5" />
+                </button>
+                <div class="relative flex-grow">
                   <Search class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                   <Input
                     v-model="searchQuery"
                     placeholder="Search for a location..."
-                    class="pl-10 h-11"
+                    class="pl-10 h-11 bg-slate-950/90 border-slate-700 text-white placeholder:text-slate-400 shadow-lg backdrop-blur"
                   />
                   <div v-if="isSearching" class="absolute right-3 top-1/2 -translate-y-1/2">
                     <Loader2 class="h-4 w-4 animate-spin text-slate-400" />
                   </div>
 
-                  <!-- Suggestions Dropdown -->
                   <div
                     v-if="suggestions.length > 0"
-                    class="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto"
+                    class="absolute top-full left-0 right-0 z-50 mt-1 max-h-60 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 shadow-2xl"
                   >
                     <button
                       v-for="suggestion in suggestions"
                       :key="suggestion.latitude + suggestion.longitude"
+                      type="button"
                       @click="selectSuggestion(suggestion)"
-                      class="w-full text-left px-4 py-2 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm transition-colors border-b border-slate-100 dark:border-slate-700 last:border-0"
+                      class="w-full border-b border-slate-800 px-4 py-2.5 text-left text-sm text-slate-100 transition-colors last:border-0 hover:bg-slate-800"
                     >
                       {{ suggestion.label }}
                     </button>
                   </div>
                 </div>
+              </div>
+            </div>
 
-                <!-- Map Container -->
-                <div
-                  class="h-[400px] w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 relative z-0"
-                >
-                  <l-map
-                    v-if="isOpen"
-                    ref="mapRef"
-                    v-model:zoom="zoom"
-                    v-model:center="center"
-                    :use-global-leaflet="false"
-                    :options="{ maxZoom: 19 }"
-                    @click="handleMapClick"
-                  >
-                    <l-tile-layer
-                      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                      layer-type="base"
-                      name="OpenStreetMap"
-                      :max-zoom="19"
-                      @tileerror="() => console.warn('Offline: Map tiles could not be loaded.')"
-                    />
-                    <l-marker v-if="markerPosition" :lat-lng="markerPosition" />
-                  </l-map>
-                </div>
-
-                <div
-                  v-if="selectedLabel || markerPosition"
-                  class="mt-4 p-3 bg-slate-50 dark:bg-slate-800 rounded-lg flex items-start gap-2"
-                >
-                  <MapPin class="h-4 w-4 text-primary mt-0.5" />
-                  <div class="flex flex-col">
+            <!-- Bottom overlay: selection + actions -->
+            <div
+              class="pointer-events-none absolute inset-x-0 bottom-0 z-20 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            >
+              <div
+                class="pointer-events-auto space-y-3 rounded-2xl border border-slate-800 bg-slate-950/90 p-4 shadow-2xl backdrop-blur"
+              >
+                <div class="flex items-start gap-3">
+                  <MapPin class="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <div class="min-w-0 flex-grow">
                     <span
                       v-if="selectedLabel"
-                      class="text-sm text-slate-900 dark:text-white font-medium"
+                      class="block truncate text-sm font-medium text-white"
                     >
                       {{ selectedLabel }}
                     </span>
-                    <span class="text-xs text-slate-500">
-                      {{ markerPosition?.[0].toFixed(6) }}, {{ markerPosition?.[1].toFixed(6) }}
+                    <span v-if="markerPosition" class="block text-xs tabular-nums text-slate-400">
+                      {{ markerPosition[0].toFixed(6) }}, {{ markerPosition[1].toFixed(6) }}
+                    </span>
+                    <span v-if="!selectedLabel && !markerPosition" class="text-xs text-slate-400">
+                      Tap the map or search to choose a location
                     </span>
                   </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    class="shrink-0 border-slate-700 bg-slate-900 text-slate-200"
+                    :disabled="!isValidCoords(coords.value)"
+                    @click="recenterOnUser"
+                  >
+                    My location
+                  </Button>
+                </div>
+                <div class="flex gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    class="h-11 flex-1 border-slate-700 bg-slate-900 text-slate-200"
+                    @click="emit('close')"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    class="h-11 flex-[2]"
+                    :disabled="!markerPosition"
+                    @click="handleConfirm"
+                  >
+                    <Check class="h-4 w-4 mr-2" />
+                    Confirm Location
+                  </Button>
                 </div>
               </div>
-              <div
-                class="bg-slate-50 dark:bg-slate-800/50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6 gap-3"
-              >
-                <Button @click="handleConfirm" class="w-full sm:w-auto" :disabled="!markerPosition">
-                  <Check class="h-4 w-4 mr-2" />
-                  Confirm Location
-                </Button>
-                <Button
-                  variant="outline"
-                  @click="emit('close')"
-                  class="w-full sm:w-auto mt-3 sm:mt-0"
-                >
-                  Cancel
-                </Button>
-              </div>
-            </DialogPanel>
-          </TransitionChild>
-        </div>
+            </div>
+          </DialogPanel>
+        </TransitionChild>
       </div>
     </Dialog>
   </TransitionRoot>
