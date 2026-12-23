@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { maybeSeedFromDevUrl, parseSeedParam } from '@/utils/devSeed'
+import { maybeSeedFromDevUrl, parseRandomCurrenciesParam, parseSeedParam } from '@/utils/devSeed'
 
 const mocks = vi.hoisted(() => ({
   seedExpenses: vi.fn(),
@@ -33,6 +33,10 @@ describe('dev seed URL trigger', () => {
     expect(parseSeedParam('0')).toBe(120)
     expect(parseSeedParam('150')).toBe(150)
     expect(parseSeedParam('9999')).toBe(1000)
+    expect(parseRandomCurrenciesParam(null)).toBe(false)
+    expect(parseRandomCurrenciesParam('random')).toBe(true)
+    expect(parseRandomCurrenciesParam('RANDOM')).toBe(true)
+    expect(parseRandomCurrenciesParam('XOF')).toBe(false)
   })
 
   it('seeds from ?seed=150, refreshes store, and strips the query param', async () => {
@@ -41,9 +45,29 @@ describe('dev seed URL trigger', () => {
     const result = await maybeSeedFromDevUrl()
 
     expect(result).toBe(150)
-    expect(mocks.seedExpenses).toHaveBeenCalledWith({ count: 150 })
+    expect(mocks.seedExpenses).toHaveBeenCalledWith({ count: 150, randomCurrencies: false })
     expect(mocks.fetchExpenses).toHaveBeenCalledTimes(1)
     expect(window.location.search).toBe('?foo=bar')
+  })
+
+  it('enables random non-XOF currencies from currency=random and strips the param', async () => {
+    window.history.replaceState({}, '', '/vue-expense-recorder/?seed=120&currency=random')
+
+    const result = await maybeSeedFromDevUrl()
+
+    expect(result).toBe(120)
+    expect(mocks.seedExpenses).toHaveBeenCalledWith({ count: 120, randomCurrencies: true })
+    expect(window.location.search).toBe('')
+  })
+
+  it('triggers default-count seeding from currency=random alone', async () => {
+    window.history.replaceState({}, '', '/vue-expense-recorder/?currency=random')
+
+    const result = await maybeSeedFromDevUrl()
+
+    expect(result).toBe(120)
+    expect(mocks.seedExpenses).toHaveBeenCalledWith({ count: 120, randomCurrencies: true })
+    expect(window.location.search).toBe('')
   })
 
   it('uses the default count when ?seed has no value', async () => {
@@ -52,7 +76,7 @@ describe('dev seed URL trigger', () => {
     const result = await maybeSeedFromDevUrl()
 
     expect(result).toBe(120)
-    expect(mocks.seedExpenses).toHaveBeenCalledWith({ count: 120 })
+    expect(mocks.seedExpenses).toHaveBeenCalledWith({ count: 120, randomCurrencies: false })
     expect(window.location.search).toBe('')
   })
 

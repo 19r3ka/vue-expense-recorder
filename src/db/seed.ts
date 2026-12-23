@@ -5,6 +5,20 @@ import { ExpenseSchema, type Expense, type ExpenseItem } from '@/schemas/expense
 export const SEED_USER_ID = 'seed-user'
 export const DEFAULT_SEED_COUNT = 120
 export const MAX_SEED_COUNT = 1000
+export const SEED_CURRENCIES = [
+  'USD',
+  'EUR',
+  'GBP',
+  'NGN',
+  'GHS',
+  'ZAR',
+  'KES',
+  'CAD',
+  'AUD',
+  'CHF',
+  'JPY',
+  'CNY'
+] as const
 
 type SeedTemplate = {
   description: string
@@ -124,6 +138,7 @@ export function generateSeedExpenses(
     count?: number
     now?: Date
     seed?: number
+    randomCurrencies?: boolean
   } = {}
 ): Expense[] {
   const count = Math.min(
@@ -140,6 +155,9 @@ export function generateSeedExpenses(
   for (let index = 0; index < count; index += 1) {
     const template = TEMPLATES[index % TEMPLATES.length]
     categories.add(template.category)
+    const currency = options.randomCurrencies
+      ? SEED_CURRENCIES[Math.floor(rng() * SEED_CURRENCIES.length)]
+      : 'XOF'
     const itemCount = pickCount(rng, template.items.length)
     const items: ExpenseItem[] = []
 
@@ -176,7 +194,7 @@ export function generateSeedExpenses(
       userId: SEED_USER_ID,
       description: template.description,
       amount,
-      currency: 'XOF',
+      currency,
       category: template.category,
       date,
       items,
@@ -204,6 +222,7 @@ export async function seedExpenses(
     count?: number
     now?: Date
     seed?: number
+    randomCurrencies?: boolean
   } = {}
 ): Promise<Expense[]> {
   const expenses = generateSeedExpenses(options).map((expense) => ExpenseSchema.parse(expense))

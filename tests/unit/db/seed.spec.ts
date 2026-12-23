@@ -4,6 +4,7 @@ import { ExpenseSchema } from '@/schemas/expense.schema'
 import {
   DEFAULT_SEED_COUNT,
   MAX_SEED_COUNT,
+  SEED_CURRENCIES,
   SEED_USER_ID,
   generateSeedExpenses,
   seedExpenses
@@ -61,6 +62,16 @@ describe('expense seeding', () => {
     }
 
     expect(expenses.some((e) => Boolean(e.location))).toBe(true)
+  })
+
+  it('generates random non-XOF currencies when requested', () => {
+    const expenses = generateSeedExpenses({ now: fixedNow, randomCurrencies: true })
+
+    expect(expenses).toHaveLength(DEFAULT_SEED_COUNT)
+    expect(expenses.every((e) => e.currency !== 'XOF')).toBe(true)
+    expect(expenses.every((e) => new Set<string>(SEED_CURRENCIES).has(e.currency))).toBe(true)
+    expect(new Set(expenses.map((e) => e.currency)).size).toBeGreaterThan(1)
+    expect(expenses.every((e) => ExpenseSchema.safeParse(e).success)).toBe(true)
   })
 
   it('supports custom counts and is deterministic for content with the same seed', () => {
