@@ -88,3 +88,17 @@ A1.6 done: decision line and both TODOs recorded above.
 ### A3.3 Analytics `'Other'`
 
 - `src/stores/analytics.ts:71` `'Other'` is the chart bucket label for spend outside the top 5 categories; `src/stores/analytics.ts:87` maps the `'All'` filter into that bucket. Both are chart-domain labels, not category enum values. Kept.
+
+### A3.7 Dexie v3 structure snapshot
+
+- Database name: `ExpenseDatabase`.
+- Declared versions (no `.upgrade(...)` callbacks exist):
+  - `this.version(1).stores({ expenses: '&id, date, category, updatedAt' })`
+  - `this.version(2).stores({ budgets: '&id, categoryId, period' })`
+  - `this.version(3).stores({ receipts: '&id', drafts: '&id, createdAt' })`
+- Stores and indexes:
+  - `expenses`: primary key `&id`; indexes `date`, `category`, `updatedAt`
+  - `budgets`: primary key `&id`; indexes `categoryId`, `period`
+  - `receipts`: primary key `&id`; no secondary indexes
+  - `drafts`: primary key `&id`; index `createdAt`
+- `grep -n "version(" src/db/dexie.ts` output: lines 15 (`version(1)`), 19 (`version(2)`), 23 (`version(3)`). No Dexie version change in Path A.
