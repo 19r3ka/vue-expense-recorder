@@ -42,3 +42,36 @@ Gate B status at A0: FAIL on `npm run type-check` and `npm run build`. Recorded 
 - D7: ESLint type-aware rules off (default)
 - D8: merge commit for phase PRs (default)
 - D9: `npx` at recorded version, no devDependency (default)
+
+## A0 baseline fix (owner-approved)
+
+- Branch: `fix/a0-baseline`, PR #19, stacked on `docs/a0-baseline`.
+- `src/components/map/LocationPickerModal.vue`: template changed from `coords.value` to `coords` (Vue auto-unwraps the ref).
+- Evidence: `npm run type-check` exit 0; `npx eslint src/components/map/LocationPickerModal.vue --max-warnings 0` exit 0.
+
+## A1 — Dead code
+
+- `src/components/ExpensesList.vue`: KEEP (B3).
+- `src/components/dashboard/BudgetSummaryCard.vue`: KEEP (B4).
+- `src/composables/useGeolocationMap.ts`: KEEP (B6).
+
+### A1.6 `useErrorHandling.ts`
+
+- D2 = keep. File kept.
+- Two TODOs recorded:
+  - line 9: `TODO: add more error types as needed`
+  - line 15: `TODO: update the properties according to ErrorRecord changes`
+
+## Owner decisions recorded (2026-12-24)
+
+- D1: XOF
+- D2: keep
+- D3: defer
+- D4: `{{IP}}` (owner reply contained this placeholder, not a concrete bind address; A6.2–A6.4 remain blocked pending the actual IP)
+- D5: approve
+- D6: approve
+- D7: off
+- D8: merge commits
+- D9: npx, no devDependency
+
+A1.6 done: decision line and both TODOs recorded above.
