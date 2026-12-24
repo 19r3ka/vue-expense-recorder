@@ -69,7 +69,7 @@ Verified against the uploaded archive `vue-expense-recorder-main_20261224.zip` (
 
 **Tests**
 
-- 27 files match `*.spec.*` or `*.test.*` outside `node_modules`. The v2 figure "87 tests across 14 files" is stale. The exact count is measured in A5.3.
+- Measured 2026-12-24 with `npx vitest run`: 27 test files, 144 tests, all passing. The v2 figure "87 tests across 14 files" is stale.
 
 **Audit history (`docs/audit/2026-12-19-audit.json`)**
 
