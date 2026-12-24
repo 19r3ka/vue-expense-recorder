@@ -89,8 +89,7 @@ onMounted(() => {
       const categories: Record<string, number> = {}
 
       markers.forEach((m: L.Marker) => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const cat = (m.options as any).category || 'Other'
+        const cat = (m.options as L.MarkerOptions & { category?: string }).category || 'Other'
         categories[cat] = (categories[cat] || 0) + 1
       })
 
