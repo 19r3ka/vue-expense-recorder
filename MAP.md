@@ -37,7 +37,7 @@ Verified against the uploaded archive `vue-expense-recorder-main_20261224.zip` (
 
 **Dependencies (`package.json`)**
 
-- Firebase and VueFire: absent from `package.json`. Removed (T0.2).
+- Firebase and VueFire: absent from `package.json` and `src`. Removed (T0.2); `grep -rn -i "firebase\|vuefire" package.json src` prints nothing (verified 2026-12-24).
 - Vuetify: not a dependency. `src/config/vuetify.ts` is an empty file (0 bytes).
 - `uuid`: absent from `package.json`. `crypto.randomUUID()` is used.
 - `zod` `^4.6.7`, `vue` `^3.5.48`, `vue-i18n` `^11.5.2`, `vite-plugin-pwa` `^2.0.0`, `eslint` `^9.39.5` (flat config `eslint.config.mjs` present, `.eslintrc.cjs` absent).
