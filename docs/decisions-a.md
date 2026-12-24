@@ -84,3 +84,7 @@ A1.6 done: decision line and both TODOs recorded above.
 - `src/schemas/expense.schema.ts` imports `CATEGORIES` from `@/data/categories` and defines `CategorySchema = z.enum(CATEGORIES)`.
 - Conclusion: one authoritative category list. The literal `'Food'` uses in `src/db/seed.ts` are data values; no second list exists and no schema rewrite was made.
 - MAP wording drift reported: MAP A3.1 says the grep matches only `src/data/categories.ts`; it also matches `src/db/seed.ts`.
+
+### A3.3 Analytics `'Other'`
+
+- `src/stores/analytics.ts:71` `'Other'` is the chart bucket label for spend outside the top 5 categories; `src/stores/analytics.ts:87` maps the `'All'` filter into that bucket. Both are chart-domain labels, not category enum values. Kept.
