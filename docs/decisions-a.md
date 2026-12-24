@@ -158,3 +158,16 @@ A1.6 done: decision line and both TODOs recorded above.
 - Fix: `useOCR.ts` now derives local asset URLs from `import.meta.env.BASE_URL` + `tesseract/` and passes `workerPath`, `corePath`, and `langPath` to `createWorker`. Those files are already precached from `public/tesseract`.
 - Evidence: `src/composables/useOCR.ts` uses local URLs; production build embeds `/vue-expense-recorder/tesseract/`; `tests/unit/composables/useOCR.spec.ts` asserts the local paths and passes (6 tests); `npm run build` exits 0; full `npx vitest run` exits 0.
 - Device retest: pending owner retest after rebuild/preview.
+
+## A6 — Hooks and dev-server exposure
+
+### A6.1 Hook move
+
+- `.husky/post-commit` now contains only `# Checks run in pre-push.` (no vitest or jscpd).
+- `.husky/pre-push` runs `npx vitest run` (no coverage threshold; D6) and `npx jscpd` (D5).
+- Evidence: `grep -n "vitest\|jscpd" .husky/post-commit` prints nothing; `sh .husky/pre-push` result recorded in the PR; a commit runs no test/jscpd step.
+
+### A6.2–A6.4 D4 resolution
+
+- Earlier owner reply contained the literal placeholder `{{IP}}`; A6.2–A6.4 were blocked.
+- Owner answered on 2026-12-24: D4 = `localhost`. Recorded in MAP §10.
