@@ -101,4 +101,4 @@ A1.6 done: decision line and both TODOs recorded above.
   - `budgets`: primary key `&id`; indexes `categoryId`, `period`
   - `receipts`: primary key `&id`; no secondary indexes
   - `drafts`: primary key `&id`; index `createdAt`
-- `grep -n "version(" src/db/dexie.ts` output: lines 15 (`version(1)`), 19 (`version(2)`), 23 (`version(3)`). No Dexie version change in Path A.
+- `grep -n "version(" src/db/dexie.ts` output: lines 14 (`version(1)`), 18 (`version(2)`), 22 (`version(3)`). No Dexie version change in Path A.
