@@ -139,3 +139,10 @@ A1.6 done: decision line and both TODOs recorded above.
   - `tesseract/tesseract-core.wasm.js`
   - `tesseract/worker.min.js`
 - The overlap between `globPatterns` and `additionalManifestEntries` produces duplicate precache entries for those tesseract files.
+
+### A4.3 Precache measurement (2026-12-24)
+
+- `npm run build` output: PWA v2.0.0, `precache 58 entries (46524.19 KiB)`.
+- From `dist/sw.js` precache manifest: 58 entries covering 37 unique URLs (21 duplicate URLs); unique file size sum: 47,641,104 bytes = 46,524.52 KiB = 45.43 MiB.
+- Tesseract share: 40 of 58 manifest entries (20 unique URLs), 46,377,722 bytes = 45,290.74 KiB = 44.23 MiB, about 97.35% of unique precache bytes.
+- Non-Tesseract unique precache assets: 17 URLs, 1,263,382 bytes.
