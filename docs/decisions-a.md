@@ -1,0 +1,44 @@
+# Path A decisions and evidence
+
+## A0 — Baseline
+
+- Date: 2026-12-24
+- Branch: `docs/a0-baseline` (MAP §6 names `cleanup/a0-baseline`; PROTOCOL §5.1 and the repository contract allow only `feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`. Process uses the allowed prefix; drift reported to the owner.)
+- Starting commit: `ad6ca4c` (`main`, PR #17 merged)
+- Working tree before work: clean (`git status --porcelain` printed nothing)
+- Remote: `origin http://127.0.0.1:8787/19r3ka/vue-expense-recorder.git` (fetch and push)
+
+### Baseline results
+
+| Command                | Exit code | Result                                                                                                                                                                            |
+| ---------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run type-check`   | 2         | 1 error: `src/components/map/LocationPickerModal.vue(278,54): error TS2339: Property 'value' does not exist on type 'GeolocationCoordinates'.`                                    |
+| `npx vitest run`       | 0         | 27 files passed, 144 tests passed                                                                                                                                                 |
+| `npm run build`        | 1         | Failed in `type-check` with the same `LocationPickerModal.vue(278,54)` TS2339 error                                                                                               |
+| `npm run lint`         | 1         | 7 problems: 1 error (`tests/unit/utils/stringUtils.spec.ts` `@ts-ignore`), 6 warnings (`ExpenseFormNew.vue`, `SetupModal.vue` x2, `useGeolocationMap.ts`, `DashboardView.vue` x2) |
+| `npm run format:check` | 2         | Warnings for `.prettierrc.json` and `.vscode/extensions.json`; parse error in `index.html` (`Unexpected closing tag "html"`)                                                      |
+
+Gate B status at A0: FAIL on `npm run type-check` and `npm run build`. Recorded only; not fixed in A0.
+
+### A0.2
+
+- `npm ci --ignore-scripts` exited 0 after using `npm_config_cache=/tmp/npm-cache`.
+- `npx husky` exited 0; `node_modules/` exists; `git config core.hooksPath` is `.husky/_`.
+
+### A0.4
+
+- `npx --yes knip --reporter compact` version: `6.58.0`
+- Exit code: 1 (unused files/findings reported in `docs/knip-a.txt`).
+- knip was not added as a dependency (D9 default: `npx`, no devDependency).
+
+## Decisions applied (MAP §10 unanswered; defaults used)
+
+- D1: XOF (default)
+- D2: keep `useErrorHandling.ts` (default)
+- D3: defer Tesseract precache exclusion (default)
+- D4: none; A6.2–A6.4 blocked (default)
+- D5: approve moving `vitest` and `jscpd` to `pre-push` (default)
+- D6: approve `npx vitest run` on pre-push without coverage threshold; threshold stays in config (default)
+- D7: ESLint type-aware rules off (default)
+- D8: merge commit for phase PRs (default)
+- D9: `npx` at recorded version, no devDependency (default)
