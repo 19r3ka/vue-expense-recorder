@@ -75,3 +75,12 @@ Gate B status at A0: FAIL on `npm run type-check` and `npm run build`. Recorded 
 - D9: npx, no devDependency
 
 A1.6 done: decision line and both TODOs recorded above.
+
+## A3 — Data characterization
+
+### A3.1 Authoritative category list
+
+- Evidence: `grep -rn "'Food'" src` matches `src/data/categories.ts:4` (the `CATEGORIES` list) and `src/db/seed.ts:49`, `src/db/seed.ts:56` (sample seed expense values, not a category list).
+- `src/schemas/expense.schema.ts` imports `CATEGORIES` from `@/data/categories` and defines `CategorySchema = z.enum(CATEGORIES)`.
+- Conclusion: one authoritative category list. The literal `'Food'` uses in `src/db/seed.ts` are data values; no second list exists and no schema rewrite was made.
+- MAP wording drift reported: MAP A3.1 says the grep matches only `src/data/categories.ts`; it also matches `src/db/seed.ts`.
