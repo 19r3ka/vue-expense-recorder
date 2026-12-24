@@ -113,3 +113,29 @@ A1.6 done: decision line and both TODOs recorded above.
 - `corePath`: absent; `tesseract.js` defaults to the jsDelivr CDN for `tesseract.js-core` (see `node_modules/tesseract.js/src/worker/browser/getCore.js`).
 - `langPath`: absent; `tesseract.js` defaults to the jsDelivr CDN for `@tesseract.js-data/eng` (see `node_modules/tesseract.js/src/worker-script/index.js`).
 - Therefore `useOCR.ts` does not load its runtime assets from `public/tesseract`; it relies on the tesseract.js CDN defaults. The `public/tesseract` files are only listed in the PWA precache manifest configured by `vite.config.ts`.
+
+### A4.2 `VitePWA` workbox precache configuration
+
+- `vite.config.ts:105` `globPatterns`: `['**/*.{js,css,html,ico,png,svg,wasm,gz,woff2}']`. This pattern matches `public/tesseract` assets (`.js`, `.wasm`, `.gz`) and `public/` assets such as `favicon.ico`, in addition to built app assets.
+- `vite.config.ts:109-130` `additionalManifestEntries` (20 entries, all under `tesseract/` in `public/tesseract`):
+  - `tesseract/eng.traineddata.gz`
+  - `tesseract/tesseract-core-lstm.js`
+  - `tesseract/tesseract-core-lstm.wasm`
+  - `tesseract/tesseract-core-lstm.wasm.js`
+  - `tesseract/tesseract-core-relaxedsimd-lstm.js`
+  - `tesseract/tesseract-core-relaxedsimd-lstm.wasm`
+  - `tesseract/tesseract-core-relaxedsimd-lstm.wasm.js`
+  - `tesseract/tesseract-core-relaxedsimd.js`
+  - `tesseract/tesseract-core-relaxedsimd.wasm`
+  - `tesseract/tesseract-core-relaxedsimd.wasm.js`
+  - `tesseract/tesseract-core-simd-lstm.js`
+  - `tesseract/tesseract-core-simd-lstm.wasm`
+  - `tesseract/tesseract-core-simd-lstm.wasm.js`
+  - `tesseract/tesseract-core-simd.js`
+  - `tesseract/tesseract-core-simd.wasm`
+  - `tesseract/tesseract-core-simd.wasm.js`
+  - `tesseract/tesseract-core.js`
+  - `tesseract/tesseract-core.wasm`
+  - `tesseract/tesseract-core.wasm.js`
+  - `tesseract/worker.min.js`
+- The overlap between `globPatterns` and `additionalManifestEntries` produces duplicate precache entries for those tesseract files.
