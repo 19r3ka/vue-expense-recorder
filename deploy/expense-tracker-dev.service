@@ -10,7 +10,7 @@ Environment=HOME=/srv/agent
 Environment=PATH=/srv/agent/.local/share/fnm/node-versions/v26.13.1/installation/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Environment=NO_COLOR=1
 ExecStartPre=/usr/bin/mkdir -p /srv/agent/projects/vue-expense-recorder/logs
-ExecStart=/usr/bin/env npm run dev -- --host 0.0.0.0
+ExecStart=/usr/bin/env npm run dev -- --host localhost
 StandardOutput=append:/srv/agent/projects/vue-expense-recorder/logs/dev.log
 StandardError=append:/srv/agent/projects/vue-expense-recorder/logs/dev.log
 Restart=on-failure
