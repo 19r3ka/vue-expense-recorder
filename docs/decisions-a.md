@@ -102,3 +102,14 @@ A1.6 done: decision line and both TODOs recorded above.
   - `receipts`: primary key `&id`; no secondary indexes
   - `drafts`: primary key `&id`; index `createdAt`
 - `grep -n "version(" src/db/dexie.ts` output: lines 14 (`version(1)`), 18 (`version(2)`), 22 (`version(3)`). No Dexie version change in Path A.
+
+## A4 — OCR and PWA precache
+
+### A4.1 `useOCR.ts` worker configuration
+
+- `src/composables/useOCR.ts:18`: `worker = await createWorker('eng')` — only the language is passed; there is no options object.
+- No `corePath`, `langPath`, or `workerPath` is set anywhere in `useOCR.ts`.
+- Worker location: browser default from `tesseract.js` (`https://cdn.jsdelivr.net/npm/tesseract.js@v7.0.0/dist/worker.min.js`), because no `workerPath` override is supplied.
+- `corePath`: absent; `tesseract.js` defaults to the jsDelivr CDN for `tesseract.js-core` (see `node_modules/tesseract.js/src/worker/browser/getCore.js`).
+- `langPath`: absent; `tesseract.js` defaults to the jsDelivr CDN for `@tesseract.js-data/eng` (see `node_modules/tesseract.js/src/worker-script/index.js`).
+- Therefore `useOCR.ts` does not load its runtime assets from `public/tesseract`; it relies on the tesseract.js CDN defaults. The `public/tesseract` files are only listed in the PWA precache manifest configured by `vite.config.ts`.
