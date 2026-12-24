@@ -73,3 +73,5 @@ Gate B status at A0: FAIL on `npm run type-check` and `npm run build`. Recorded 
 - D7: off
 - D8: merge commits
 - D9: npx, no devDependency
+
+A1.6 done: decision line and both TODOs recorded above.
