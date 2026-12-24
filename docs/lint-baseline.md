@@ -43,3 +43,18 @@ Exit code: 2 — Prettier reports **2 style warnings and 1 parse error**:
 - `index.html` — parse error: `SyntaxError: Unexpected closing tag "html"` at 13:1
 
 `npm run format` / `format:check` now run against `.`; the previous script only covered `src/`.
+
+## Path A measurements — 2026-12-24
+
+### A0.3 baseline (before fixes, `main` @ `ad6ca4c`)
+
+- `npm run lint`: exit 1 — 7 problems (1 error, 6 warnings).
+- `npm run format:check`: exit 2 — 2 style warnings (`.prettierrc.json`, `.vscode/extensions.json`) and 1 parse error (`index.html`: missing closing `</head>`).
+
+### A2.6 after Path A cleanup
+
+- `npm run lint`: exit 0 — 0 problems.
+- `npm run format:check`: exit 0 — all matched files formatted.
+- `npm run type-check`: exit 0.
+- `npx vitest run`: exit 0 — 26 files, 140 tests at A2.6.
+- `npm run build`: exit 0.
