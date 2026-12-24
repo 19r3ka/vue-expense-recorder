@@ -102,3 +102,59 @@ A1.6 done: decision line and both TODOs recorded above.
   - `receipts`: primary key `&id`; no secondary indexes
   - `drafts`: primary key `&id`; index `createdAt`
 - `grep -n "version(" src/db/dexie.ts` output: lines 14 (`version(1)`), 18 (`version(2)`), 22 (`version(3)`). No Dexie version change in Path A.
+
+## A4 — OCR and PWA precache
+
+### A4.1 `useOCR.ts` worker configuration (initial characterization before A4.5 fix)
+
+- `src/composables/useOCR.ts:18`: `worker = await createWorker('eng')` — only the language is passed; there is no options object.
+- No `corePath`, `langPath`, or `workerPath` is set anywhere in `useOCR.ts`.
+- Worker location: browser default from `tesseract.js` (`https://cdn.jsdelivr.net/npm/tesseract.js@v7.0.0/dist/worker.min.js`), because no `workerPath` override is supplied.
+- `corePath`: absent; `tesseract.js` defaults to the jsDelivr CDN for `tesseract.js-core` (see `node_modules/tesseract.js/src/worker/browser/getCore.js`).
+- `langPath`: absent; `tesseract.js` defaults to the jsDelivr CDN for `@tesseract.js-data/eng` (see `node_modules/tesseract.js/src/worker-script/index.js`).
+- Therefore `useOCR.ts` does not load its runtime assets from `public/tesseract`; it relies on the tesseract.js CDN defaults. The `public/tesseract` files are only listed in the PWA precache manifest configured by `vite.config.ts`.
+
+### A4.2 `VitePWA` workbox precache configuration
+
+- `vite.config.ts:105` `globPatterns`: `['**/*.{js,css,html,ico,png,svg,wasm,gz,woff2}']`. This pattern matches `public/tesseract` assets (`.js`, `.wasm`, `.gz`) and `public/` assets such as `favicon.ico`, in addition to built app assets.
+- `vite.config.ts:109-130` `additionalManifestEntries` (20 entries, all under `tesseract/` in `public/tesseract`):
+  - `tesseract/eng.traineddata.gz`
+  - `tesseract/tesseract-core-lstm.js`
+  - `tesseract/tesseract-core-lstm.wasm`
+  - `tesseract/tesseract-core-lstm.wasm.js`
+  - `tesseract/tesseract-core-relaxedsimd-lstm.js`
+  - `tesseract/tesseract-core-relaxedsimd-lstm.wasm`
+  - `tesseract/tesseract-core-relaxedsimd-lstm.wasm.js`
+  - `tesseract/tesseract-core-relaxedsimd.js`
+  - `tesseract/tesseract-core-relaxedsimd.wasm`
+  - `tesseract/tesseract-core-relaxedsimd.wasm.js`
+  - `tesseract/tesseract-core-simd-lstm.js`
+  - `tesseract/tesseract-core-simd-lstm.wasm`
+  - `tesseract/tesseract-core-simd-lstm.wasm.js`
+  - `tesseract/tesseract-core-simd.js`
+  - `tesseract/tesseract-core-simd.wasm`
+  - `tesseract/tesseract-core-simd.wasm.js`
+  - `tesseract/tesseract-core.js`
+  - `tesseract/tesseract-core.wasm`
+  - `tesseract/tesseract-core.wasm.js`
+  - `tesseract/worker.min.js`
+- The overlap between `globPatterns` and `additionalManifestEntries` produces duplicate precache entries for those tesseract files.
+
+### A4.3 Precache measurement (2026-12-24)
+
+- `npm run build` output: PWA v2.0.0, `precache 58 entries (46524.19 KiB)`.
+- From `dist/sw.js` precache manifest: 58 entries covering 37 unique URLs (21 duplicate URLs); unique file size sum: 47,641,104 bytes = 46,524.52 KiB = 45.43 MiB.
+- Tesseract share: 40 of 58 manifest entries (20 unique URLs), 46,377,722 bytes = 45,290.74 KiB = 44.23 MiB, about 97.35% of unique precache bytes.
+- Non-Tesseract unique precache assets: 17 URLs, 1,263,382 bytes.
+
+### A4.4 Tesseract precache exclusion
+
+- Skipped per D3 = defer (owner decision 2026-12-24). No `globIgnores` or `vite.config.ts` change made.
+
+### A4.5 device check and offline asset fix (2026-12-24)
+
+- Owner device result (FAIL before fix): app loaded, airplane mode enabled, Add new expense → camera icon → receipt selected from gallery. Receipt preview appeared, but OCR did not populate the form.
+- Cause: `useOCR.ts` called `createWorker('eng')` with no paths, so tesseract.js tried to load worker, core, and language assets from the jsDelivr CDN after the device was offline.
+- Fix: `useOCR.ts` now derives local asset URLs from `import.meta.env.BASE_URL` + `tesseract/` and passes `workerPath`, `corePath`, and `langPath` to `createWorker`. Those files are already precached from `public/tesseract`.
+- Evidence: `src/composables/useOCR.ts` uses local URLs; production build embeds `/vue-expense-recorder/tesseract/`; `tests/unit/composables/useOCR.spec.ts` asserts the local paths and passes (6 tests); `npm run build` exits 0; full `npx vitest run` exits 0.
+- Device retest: pending owner retest after rebuild/preview.

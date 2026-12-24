@@ -44,11 +44,45 @@ describe('useOCR', () => {
 
     const result = await ocr.scanImage(image)
 
-    expect(mocks.createWorker).toHaveBeenCalledWith('eng')
+    expect(mocks.createWorker).toHaveBeenCalledWith(
+      'eng',
+      undefined,
+      expect.objectContaining({
+        workerPath: expect.stringMatching(/\/tesseract\/worker\.min\.js$/),
+        corePath: expect.stringMatching(/\/tesseract\/$/),
+        langPath: expect.stringMatching(/\/tesseract\/$/)
+      })
+    )
     expect(worker.recognize).toHaveBeenCalledWith(image)
     expect(result).toEqual({ ...parseOCRText('Lunch 12.50'), confidence: 88 })
     expect(ocr.status.value).toBe('ready')
     expect(ocr.isScanning.value).toBe(false)
+  })
+
+  it('creates the worker lazily with local tesseract asset paths', async () => {
+    const worker = {
+      recognize: vi.fn().mockResolvedValue({
+        data: { text: 'Lunch 12.50', confidence: 88, lines: [] }
+      }),
+      terminate: vi.fn().mockResolvedValue(undefined)
+    }
+    mocks.createWorker.mockResolvedValue(worker)
+    const { ocr } = mountOcr()
+
+    expect(mocks.createWorker).not.toHaveBeenCalled()
+
+    await ocr.scanImage(new Blob(['img'], { type: 'image/png' }))
+
+    expect(mocks.createWorker).toHaveBeenCalledTimes(1)
+    expect(mocks.createWorker).toHaveBeenCalledWith(
+      'eng',
+      undefined,
+      expect.objectContaining({
+        workerPath: expect.stringMatching(/\/tesseract\/worker\.min\.js$/),
+        corePath: expect.stringMatching(/\/tesseract\/$/),
+        langPath: expect.stringMatching(/\/tesseract\/$/)
+      })
+    )
   })
 
   it('reuses the existing worker across scans', async () => {
