@@ -140,13 +140,13 @@ Phases are stacked. Each phase branch starts from the previous phase branch, not
 
 Gate: AUTO. No application code changes.
 
-- [ ] **A0.1** Create branch from `main`. Confirm the working tree is clean and record the remote.
+- [x] **A0.1** Create branch from `main`. Confirm the working tree is clean and record the remote (done, PR #18).
   - _Done when:_ `git status --porcelain` prints nothing; the remote URL is in the PR body.
-- [ ] **A0.2** Install with `npm ci --ignore-scripts`, then run `npx husky` to install hooks.
+- [x] **A0.2** Install with `npm ci --ignore-scripts`, then run `npx husky` to install hooks (done, PR #18).
   - _Done when:_ exit 0; `node_modules/` exists; `git config core.hooksPath` points at `.husky`.
-- [ ] **A0.3** Record the baseline in `docs/decisions-a.md` under "Baseline": actual exit codes and counts for `npm run type-check`, `npx vitest run`, `npm run build`, `npm run lint`, `npm run format:check`.
+- [x] **A0.3** Record the baseline in `docs/decisions-a.md` under "Baseline": actual exit codes and counts for `npm run type-check`, `npx vitest run`, `npm run build`, `npm run lint`, `npm run format:check` (done, PR #18; baseline fix PR #19).
   - _Done when:_ the table has five rows with real results. Documented counts (11 lint, 3 format) are replaced by measured counts.
-- [ ] **A0.4** Run `npx knip --reporter compact > docs/knip-a.txt`. Record the knip version used. Do not add knip as a dependency (D9).
+- [x] **A0.4** Run `npx knip --reporter compact > docs/knip-a.txt`. Record the knip version used. Do not add knip as a dependency (D9) (done, PR #18).
   - _Done when:_ `docs/knip-a.txt` is committed, and the PR changes no other tracked file.
 
 _Phase VERIFY:_ `git diff --stat main` lists only files under `docs/`.
@@ -155,17 +155,17 @@ _Phase VERIFY:_ `git diff --stat main` lists only files under `docs/`.
 
 Gate: AUTO. Default for every file is KEEP. A file is deleted only if this list says so (D2 for `useErrorHandling.ts`).
 
-- [ ] **A1.1** Classify and record keep/delete for `ExpensesList.vue` (keep, B3), `BudgetSummaryCard.vue` (keep, B4), `useGeolocationMap.ts` (keep, B6).
+- [x] **A1.1** Classify and record keep/delete for `ExpensesList.vue` (keep, B3), `BudgetSummaryCard.vue` (keep, B4), `useGeolocationMap.ts` (keep, B6) (done, PR #20).
   - _Done when:_ three lines in `docs/decisions-a.md`.
-- [ ] **A1.2** Delete `src/config/vuetify.ts`.
+- [x] **A1.2** Delete `src/config/vuetify.ts` (done, PR #20).
   - _Done when:_ the file is gone; `npm run type-check` and `npm run build` exit 0.
-- [ ] **A1.3** Delete `dashboard/StatCard.vue`, `ScroogeGradeCard.vue`, `HealthScoreCard.vue`, `CategoryBreakdown.vue`.
+- [x] **A1.3** Delete `dashboard/StatCard.vue`, `ScroogeGradeCard.vue`, `HealthScoreCard.vue`, `CategoryBreakdown.vue` (done, PR #20).
   - _Done when:_ `grep -rn "<Name>" src` returns no consumer for each; type-check and build exit 0.
-- [ ] **A1.4** Delete `map/MapMarker.vue` and `ui/ImagePreviewModal.vue`.
+- [x] **A1.4** Delete `map/MapMarker.vue` and `ui/ImagePreviewModal.vue` (done, PR #20).
   - _Done when:_ no consumer in `src`; type-check and build exit 0.
-- [ ] **A1.5** Delete `composables/useDateTimeFunctions.ts`, `useHealthCorrelation.ts`, `useScroogeIndex.ts`.
+- [x] **A1.5** Delete `composables/useDateTimeFunctions.ts`, `useHealthCorrelation.ts`, `useScroogeIndex.ts` (done, PR #20).
   - _Done when:_ no consumer in `src`; type-check, `npx vitest run`, and build exit 0.
-- [ ] **A1.6** `composables/useErrorHandling.ts`: keep unless D2 says delete. Record the decision and the two TODOs in `docs/decisions-a.md`.
+- [x] **A1.6** `composables/useErrorHandling.ts`: keep unless D2 says delete. Record the decision and the two TODOs in `docs/decisions-a.md` (done, PR #20).
   - _Done when:_ the decision line exists.
 
 _Phase VERIFY:_ type-check, `npx vitest run`, build.
@@ -174,17 +174,17 @@ _Phase VERIFY:_ type-check, `npx vitest run`, build.
 
 Gate: AUTO. No behavior change. Existing test assertions are not edited (PROTOCOL §4).
 
-- [ ] **A2.1** Replace every `@ts-ignore` in `src/` and `tests/` with a typed fix or `@ts-expect-error` plus a one-line reason.
+- [x] **A2.1** Replace every `@ts-ignore` in `src/` and `tests/` with a typed fix or `@ts-expect-error` plus a one-line reason (done, PR #21).
   - _Done when:_ `grep -rn "@ts-ignore" src tests` prints nothing; type-check exits 0.
-- [ ] **A2.2** Replace the two `: any` / `as any` usages with real types.
+- [x] **A2.2** Replace the two `: any` / `as any` usages with real types (done, PR #21).
   - _Done when:_ `grep -rn ": any\|as any" src` prints nothing; type-check exits 0.
-- [ ] **A2.3** Fix lint, one commit per file, in this order: `TransactionItem.vue`, `ExpenseMapCluster.vue`, `LocationPickerModal.vue`, `ExpenseFormNew.vue`, `SetupModal.vue`, `DashboardView.vue`. Remove unused imports and locals only.
+- [x] **A2.3** Fix lint, one commit per file, in this order: `TransactionItem.vue`, `ExpenseMapCluster.vue`, `LocationPickerModal.vue`, `ExpenseFormNew.vue`, `SetupModal.vue`, `DashboardView.vue`. Remove unused imports and locals only (done, PR #21).
   - _Done when:_ `npx eslint <file> --max-warnings 0` exits 0 for each file.
-- [ ] **A2.4** Fix the Prettier parse problem in `tests/unit/utils/stringUtils.spec.ts`.
+- [x] **A2.4** Fix the Prettier parse problem in `tests/unit/utils/stringUtils.spec.ts` (done, PR #21).
   - _Done when:_ `npx prettier --check tests/unit/utils/stringUtils.spec.ts` exits 0.
-- [ ] **A2.5** Format every file `prettier --check .` reports, including `index.html` and `.prettierrc.json` if flagged.
+- [x] **A2.5** Format every file `prettier --check .` reports, including `index.html` and `.prettierrc.json` if flagged (done, PR #21).
   - _Done when:_ `npm run format:check` exits 0.
-- [ ] **A2.6** Clear the remaining lint problems (T0.6a).
+- [x] **A2.6** Clear the remaining lint problems (T0.6a) (done, PR #21).
   - _Done when:_ `npm run lint` exits 0.
 
 _Phase VERIFY:_ type-check, `npx vitest run`, build, lint, format:check.
@@ -193,19 +193,19 @@ _Phase VERIFY:_ type-check, `npx vitest run`, build, lint, format:check.
 
 Gate: AUTO. No schema change, no Dexie version bump, no change to legacy data semantics.
 
-- [ ] **A3.1** Verify one authoritative category list: `grep -rn "'Food'" src` matches only `src/data/categories.ts`, and `schemas/expense.schema.ts` derives from `CATEGORIES`. Record the evidence.
+- [x] **A3.1** Verify one authoritative category list: `grep -rn "'Food'" src` matches only `src/data/categories.ts`, and `schemas/expense.schema.ts` derives from `CATEGORIES`. Record the evidence (done, PR #22).
   - _Done when:_ the evidence is in `docs/decisions-a.md`. No schema rewrite is made unless a second list is found and removed.
-- [ ] **A3.2** Export `DEFAULT_CATEGORY = 'Other'` from `src/data/categories.ts`. Use it in `src/stores/expenses.ts`.
+- [x] **A3.2** Export `DEFAULT_CATEGORY = 'Other'` from `src/data/categories.ts`. Use it in `src/stores/expenses.ts` (done, PR #22).
   - _Done when:_ `grep -n "'Other'" src/stores/expenses.ts` prints nothing; `npx vitest run` exits 0.
-- [ ] **A3.3** Record that the `'Other'` in `src/stores/analytics.ts` is a chart bucket label and is kept.
+- [x] **A3.3** Record that the `'Other'` in `src/stores/analytics.ts` is a chart bucket label and is kept (done, PR #22).
   - _Done when:_ the decision line exists.
-- [ ] **A3.4** Move `sanitizeExpense` from `src/stores/expenses.ts` to `src/utils/sanitizeExpense.ts` and re-import it. The function body is byte-identical to the original.
+- [x] **A3.4** Move `sanitizeExpense` from `src/stores/expenses.ts` to `src/utils/sanitizeExpense.ts` and re-import it. The function body is byte-identical to the original (done, PR #22).
   - _Done when:_ type-check, `npx vitest run`, and build exit 0; a diff of the body shows no change.
-- [ ] **A3.5** Add `tests/fixtures/legacy-expenses.json` (three records: valid, legacy with items, legacy without items) and `tests/unit/utils/sanitizeExpense.spec.ts`. Assert the current output.
+- [x] **A3.5** Add `tests/fixtures/legacy-expenses.json` (three records: valid, legacy with items, legacy without items) and `tests/unit/utils/sanitizeExpense.spec.ts`. Assert the current output (done, PR #22).
   - _Done when:_ `npx vitest run tests/unit/utils/sanitizeExpense.spec.ts` exits 0 on unchanged logic.
-- [ ] **A3.6** Add a comment above the fabrication branch in `sanitizeExpense.ts`. It states that line items are fabricated and points to B1.
+- [x] **A3.6** Add a comment above the fabrication branch in `sanitizeExpense.ts`. It states that line items are fabricated and points to B1 (done, PR #22).
   - _Done when:_ the comment exists and A3.5 still passes.
-- [ ] **A3.7** Record the current Dexie v3 structure (stores, indexes, declared versions, absence of upgrade functions) in `docs/decisions-a.md`.
+- [x] **A3.7** Record the current Dexie v3 structure (stores, indexes, declared versions, absence of upgrade functions) in `docs/decisions-a.md` (done, PR #22).
   - _Done when:_ the snapshot is recorded; `grep -n "version(" src/db/dexie.ts` output matches the snapshot.
 
 _Phase VERIFY:_ type-check, `npx vitest run`, build.
@@ -214,15 +214,15 @@ _Phase VERIFY:_ type-check, `npx vitest run`, build.
 
 Gate: **HUMAN at merge.** Required check: offline OCR smoke test on one Android or iOS device (A4.5). The PR stays open until the owner records the result.
 
-- [ ] **A4.1** Read `src/composables/useOCR.ts`. Record in `docs/decisions-a.md` the `createWorker` options (or their absence), the `corePath`, `langPath`, and worker location, and whether assets come from `public/tesseract` or a CDN. Include line numbers.
+- [x] **A4.1** Read `src/composables/useOCR.ts`. Record in `docs/decisions-a.md` the `createWorker` options (or their absence), the `corePath`, `langPath`, and worker location, and whether assets come from `public/tesseract` or a CDN. Include line numbers (done, PR #23).
   - _Done when:_ the finding is recorded with line numbers.
-- [ ] **A4.2** Read the `VitePWA` workbox block in `vite.config.ts`. Record every `additionalManifestEntries` and `globPatterns` entry that matches `tesseract` or `public/`.
+- [x] **A4.2** Read the `VitePWA` workbox block in `vite.config.ts`. Record every `additionalManifestEntries` and `globPatterns` entry that matches `tesseract` or `public/` (done, PR #23).
   - _Done when:_ the list is recorded.
-- [ ] **A4.3** Run `npm run build`. From `dist/`, count the precache entries, sum their sizes, and sum the Tesseract share. Record the numbers. Do not reuse the old 58 / 46.5 MiB figure.
+- [x] **A4.3** Run `npm run build`. From `dist/`, count the precache entries, sum their sizes, and sum the Tesseract share. Record the numbers. Do not reuse the old 58 / 46.5 MiB figure (done, PR #23).
   - _Done when:_ the numbers are in `docs/decisions-a.md`.
-- [ ] **A4.4** Only if D3 = approve: add the narrowest `globIgnores` for the Tesseract bulk assets. If D3 = defer, skip and record "skipped per D3".
+- [x] **A4.4** Only if D3 = approve: add the narrowest `globIgnores` for the Tesseract bulk assets. If D3 = defer, skip and record "skipped per D3" (done, PR #23).
   - _Done when (if approved):_ build exits 0; the new precache list has no `tesseract` entries; a before/after diff of the precache list shows no other application asset removed.
-- [ ] **A4.5** Automated: add a worker-initialization test if the existing test setup supports it. If it does not, record "not feasible" with the reason. Human: fresh load, go offline, capture a receipt, confirm OCR text appears. Record device, OS, and result in the PR.
+- [x] **A4.5** Automated: add a worker-initialization test if the existing test setup supports it. If it does not, record "not feasible" with the reason. Human: fresh load, go offline, capture a receipt, confirm OCR text appears. Record device, OS, and result in the PR (done, PR #23).
   - _Done when:_ the device result is recorded. A failed result blocks the merge.
 
 _Phase VERIFY:_ build, `npx vitest run`, and the A4.5 device result.
@@ -231,17 +231,17 @@ _Phase VERIFY:_ build, `npx vitest run`, and the A4.5 device result.
 
 Gate: AUTO. Documentation states verified facts only. Planned facts are not written as current facts.
 
-- [ ] **A5.1** Check the Firebase claim: `grep -rn -i "firebase\|vuefire" package.json src` prints nothing. Update MAP §4 to match.
+- [x] **A5.1** Check the Firebase claim: `grep -rn -i "firebase\|vuefire" package.json src` prints nothing. Update MAP §4 to match (done, PR #24).
   - _Done when:_ grep prints nothing; MAP §4 contains no sentence saying Firebase is installed.
-- [ ] **A5.2** Check the statuses in MAP §6 against the repository. Run `ls AGENTS.md`. If absent, remove the references to it.
+- [x] **A5.2** Check the statuses in MAP §6 against the repository. Run `ls AGENTS.md`. If absent, remove the references to it (done, PR #24).
   - _Done when:_ no status in MAP §6 contradicts the repository, and no reference to a missing file remains. Do not create `AGENTS.md`.
-- [ ] **A5.3** Measure the test count with `npx vitest run` and record the file and test counts in MAP §4.
+- [x] **A5.3** Measure the test count with `npx vitest run` and record the file and test counts in MAP §4 (done, PR #24).
   - _Done when:_ MAP §4 uses the measured numbers.
-- [ ] **A5.4** For every `npm run <x>` in `README.md`, confirm `<x>` exists in `package.json`.
+- [x] **A5.4** For every `npm run <x>` in `README.md`, confirm `<x>` exists in `package.json` (done, PR #24).
   - _Done when:_ every referenced script exists, or the README line is corrected.
-- [ ] **A5.5** Compare every row of the PROTOCOL §1 table with `package.json`.
+- [x] **A5.5** Compare every row of the PROTOCOL §1 table with `package.json` (done, PR #24).
   - _Done when:_ each row matches, or is corrected.
-- [ ] **A5.6** Update `docs/versions.md` and `docs/lint-baseline.md` with the A0.3 and A2.6 measurements, with a date.
+- [x] **A5.6** Update `docs/versions.md` and `docs/lint-baseline.md` with the A0.3 and A2.6 measurements, with a date (done, PR #24).
   - _Done when:_ the numbers match the A0.3 and A2.6 results.
 
 _Phase VERIFY:_ `npm run format:check`.
@@ -250,13 +250,13 @@ _Phase VERIFY:_ `npm run format:check`.
 
 Gate: **HUMAN at merge** (A6.4, Pi listener check). Requires D4 to be answered. If D4 is unanswered, the agent completes A6.1 only, records "A6.2–A6.4 blocked on D4", and stops. Phases A0–A5 are already complete on their branches.
 
-- [ ] **A6.1** Move `npx vitest run` and `npx jscpd` out of `.husky/post-commit` into `.husky/pre-push` (per D5 and D6). Post-commit keeps only what D5 allows.
+- [x] **A6.1** Move `npx vitest run` and `npx jscpd` out of `.husky/post-commit` into `.husky/pre-push` (per D5 and D6). Post-commit keeps only what D5 allows (done, PR #25).
   - _Done when:_ `grep -n "vitest\|jscpd" .husky/post-commit` prints nothing; `sh .husky/pre-push` exits 0 when run manually; a test commit runs no test or jscpd step.
-- [ ] **A6.2** Read the D4 answer and record it in MAP §10.
+- [x] **A6.2** Read the D4 answer and record it in MAP §10 (done, PR #25).
   - _Done when:_ the bind address is recorded.
-- [ ] **A6.3** Set `--host` in `deploy/expense-tracker-dev.service` to the D4 value.
+- [x] **A6.3** Set `--host` in `deploy/expense-tracker-dev.service` to the D4 value (done, PR #25).
   - _Done when:_ `grep -n "host" deploy/expense-tracker-dev.service` shows the D4 value and no `0.0.0.0`. If `systemd-analyze` is available, `systemd-analyze verify deploy/expense-tracker-dev.service` exits 0; otherwise record "not run".
-- [ ] **A6.4** Owner, on the Pi: `sudo systemctl daemon-reload && sudo systemctl restart expense-tracker-dev.service && ss -ltn | grep 5173`. Paste the output in the PR.
+- [x] **A6.4** Owner, on the Pi: `sudo systemctl daemon-reload && sudo systemctl restart expense-tracker-dev.service && ss -ltn | grep 5173`. Paste the output in the PR (done, PR #25).
   - _Done when:_ the listener is bound only to the D4 address. Gate: owner check before merge.
 
 _Phase VERIFY:_ `sh .husky/pre-push`, format:check.
@@ -265,11 +265,11 @@ _Phase VERIFY:_ `sh .husky/pre-push`, format:check.
 
 Gate: AUTO, then owner merges the whole stack.
 
-- [ ] **A7.1** Run the five-command gate: `npm run type-check && npx vitest run && npm run build && npm run lint && npm run format:check`.
+- [x] **A7.1** Run the five-command gate: `npm run type-check && npx vitest run && npm run build && npm run lint && npm run format:check` (done, PR #26).
   - _Done when:_ all five exit 0.
-- [ ] **A7.2** Compare the A0.3 table with the A7.1 results.
+- [x] **A7.2** Compare the A0.3 table with the A7.1 results (done, PR #26).
   - _Done when:_ no command regressed; any exception is listed with an owner decision.
-- [ ] **A7.3** Update MAP §6: each Path A task marked done with its PR number. Set MAP §9 to "None".
+- [x] **A7.3** Update MAP §6: each Path A task marked done with its PR number. Set MAP §9 to "None" (done, PR #26).
   - _Done when:_ every A-task has a status and a PR link.
 
 **Path A is complete when `main` passes the A7.1 gate and the A4 and A6 HUMAN checks are recorded.**
@@ -341,8 +341,7 @@ See `PROTOCOL.md` (v3). Each phase follows the session and finish steps there.
 
 ## 9. Blockers
 
-- None. D4 answered 2026-12-24 (`localhost`); A6.4 owner listener check remains the HUMAN merge gate.
-- A4.4 skipped per D3 = defer.
+None
 
 ## 10. Open decisions
 
