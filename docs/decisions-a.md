@@ -159,8 +159,7 @@ A1.6 done: decision line and both TODOs recorded above.
 - `.husky/pre-push` runs `npx vitest run` (no coverage threshold; D6) and `npx jscpd` (D5).
 - Evidence: `grep -n "vitest\|jscpd" .husky/post-commit` prints nothing; `sh .husky/pre-push` result recorded in the PR; a commit runs no test/jscpd step.
 
-### A6.2–A6.4 blocked on D4
+### A6.2–A6.4 D4 resolution
 
-- Owner decision reply on 2026-12-24 contained the literal placeholder `{{IP}}`, not a bind choice or concrete IP. Per PROTOCOL §5.1/§5.6, A6.2–A6.4 are blocked on D4.
-- Candidate addresses found in `docs/dev-logging.md:28`: LAN `192.168.1.80`, Tailscale `100.87.194.111`. Owner must confirm which D4 value to use.
-- `deploy/expense-tracker-dev.service` still has `--host 0.0.0.0`; no change made in A6.1.
+- Earlier owner reply contained the literal placeholder `{{IP}}`; A6.2–A6.4 were blocked.
+- Owner answered on 2026-12-24: D4 = `localhost`. Recorded in MAP §10.

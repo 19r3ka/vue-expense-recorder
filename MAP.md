@@ -341,9 +341,8 @@ See `PROTOCOL.md` (v3). Each phase follows the session and finish steps there.
 
 ## 9. Blockers
 
-- None for PR-00 and A0–A5.
-- A6.2–A6.4 wait for D4 (dev-server bind address). This does not block A0–A5.
-- A4.4 waits for D3. If D3 is not answered, A4.4 is skipped and recorded.
+- None. D4 answered 2026-12-24 (`localhost`); A6.4 owner listener check remains the HUMAN merge gate.
+- A4.4 skipped per D3 = defer.
 
 ## 10. Open decisions
 
@@ -360,6 +359,8 @@ Answer these in one message before the agent starts Path A. Each item lists the 
 | D7  | ESLint type-aware rules (`recommendedTypeChecked`)                                                                          | off / on in pre-commit / on in CI                                  | **off**                     | A2 (unchanged) |
 | D8  | Merge style for phase PRs                                                                                                   | merge commit (keeps task commits) / squash                         | **merge commit**            | A7.4           |
 | D9  | knip version and use                                                                                                        | `npx` at recorded version, no devDependency / add as devDependency | **`npx`, no devDependency** | A0.4           |
+
+**Answered (owner, 2026-12-24):** D1 = XOF; D2 = keep; D3 = defer; D4 = `localhost`; D5 = approve; D6 = approve; D7 = off; D8 = merge commits; D9 = `npx`, no devDependency.
 
 **Closed by v3:** v2 §10 items 1 (feature 003 closed), 8 (`vue-i18n` upgrade approved), and 9 (P0 run order approved). v2 item 4 (type-aware ESLint) is now D7. v2 item 5 (post-commit contents) is now D5 and D6. v2 item 2 (base currency) is now D1.
 
