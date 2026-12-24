@@ -51,6 +51,24 @@ describe('useOCR', () => {
     expect(ocr.isScanning.value).toBe(false)
   })
 
+  it('creates the worker lazily with no custom path options', async () => {
+    const worker = {
+      recognize: vi.fn().mockResolvedValue({
+        data: { text: 'Lunch 12.50', confidence: 88, lines: [] }
+      }),
+      terminate: vi.fn().mockResolvedValue(undefined)
+    }
+    mocks.createWorker.mockResolvedValue(worker)
+    const { ocr } = mountOcr()
+
+    expect(mocks.createWorker).not.toHaveBeenCalled()
+
+    await ocr.scanImage(new Blob(['img'], { type: 'image/png' }))
+
+    expect(mocks.createWorker).toHaveBeenCalledTimes(1)
+    expect(mocks.createWorker).toHaveBeenCalledWith('eng')
+  })
+
   it('reuses the existing worker across scans', async () => {
     const recognize = vi
       .fn()
