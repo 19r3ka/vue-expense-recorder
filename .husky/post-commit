@@ -1,3 +1,1 @@
-# Run tests and CPD in background or simple check
-npx vitest run --coverage
-npx jscpd
+# Checks run in pre-push.
