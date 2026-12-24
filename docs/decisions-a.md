@@ -105,7 +105,7 @@ A1.6 done: decision line and both TODOs recorded above.
 
 ## A4 — OCR and PWA precache
 
-### A4.1 `useOCR.ts` worker configuration
+### A4.1 `useOCR.ts` worker configuration (initial characterization before A4.5 fix)
 
 - `src/composables/useOCR.ts:18`: `worker = await createWorker('eng')` — only the language is passed; there is no options object.
 - No `corePath`, `langPath`, or `workerPath` is set anywhere in `useOCR.ts`.
@@ -150,6 +150,14 @@ A1.6 done: decision line and both TODOs recorded above.
 ### A4.4 Tesseract precache exclusion
 
 - Skipped per D3 = defer (owner decision 2026-12-24). No `globIgnores` or `vite.config.ts` change made.
+
+### A4.5 device check and offline asset fix (2026-12-24)
+
+- Owner device result (FAIL before fix): app loaded, airplane mode enabled, Add new expense → camera icon → receipt selected from gallery. Receipt preview appeared, but OCR did not populate the form.
+- Cause: `useOCR.ts` called `createWorker('eng')` with no paths, so tesseract.js tried to load worker, core, and language assets from the jsDelivr CDN after the device was offline.
+- Fix: `useOCR.ts` now derives local asset URLs from `import.meta.env.BASE_URL` + `tesseract/` and passes `workerPath`, `corePath`, and `langPath` to `createWorker`. Those files are already precached from `public/tesseract`.
+- Evidence: `src/composables/useOCR.ts` uses local URLs; production build embeds `/vue-expense-recorder/tesseract/`; `tests/unit/composables/useOCR.spec.ts` asserts the local paths and passes (6 tests); `npm run build` exits 0; full `npx vitest run` exits 0.
+- Device retest: pending owner retest after rebuild/preview.
 
 ## A6 — Hooks and dev-server exposure
 
