@@ -8,6 +8,7 @@ import {
   type Category
 } from '@/schemas/expense.schema'
 import type { ReceiptImageMetadata } from '@/schemas/receipt.schema'
+import { DEFAULT_CATEGORY } from '@/data/categories'
 import { ok, err, type Result } from '@/utils/result'
 import { createValidationError, createDatabaseError, type AppError } from '@/errors/AppErrors'
 
@@ -44,7 +45,7 @@ export const useExpensesStore = defineStore('expenses', () => {
         (typeof partial.description === 'string' ? partial.description : '') || 'Legacy Expense'
       const category = CategorySchema.safeParse(partial.category).success
         ? partial.category
-        : 'Other'
+        : DEFAULT_CATEGORY
 
       // Backfill items for legacy data
       let items = [] as Expense['items']
@@ -61,7 +62,9 @@ export const useExpensesStore = defineStore('expenses', () => {
           {
             id: crypto.randomUUID(),
             description: description,
-            category: (CategorySchema.safeParse(category).success ? category : 'Other') as Category,
+            category: (CategorySchema.safeParse(category).success
+              ? category
+              : DEFAULT_CATEGORY) as Category,
             quantity: 1,
             unitPrice: amount,
             total: amount
