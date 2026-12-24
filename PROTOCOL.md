@@ -18,20 +18,20 @@
 
 Versions are authoritative in `package.json` and `package-lock.json`. Do not change a version outside a phase that is scheduled for it.
 
-| Tool                                                                                | Version (per `package.json`)                                 | Role                                                             |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------- |
-| Node                                                                                | 24.x (local); CI alignment deferred (MAP §10 deferred items) | runtime                                                          |
-| Vue 3, Vite, TypeScript                                                             | `vue ^3.5.48`, `vite ^5.1.6`, `typescript ~5.4.0`            | framework, bundler, language                                     |
-| `vue-tsc`                                                                           | per `package.json`                                           | type-check (`npm run type-check`)                                |
-| ESLint 9 (flat), `typescript-eslint`, `eslint-plugin-vue`, `eslint-config-prettier` | `eslint ^9.39.5`                                             | lint (`eslint.config.mjs`)                                       |
-| Prettier 3                                                                          | `prettier ^3.2.5`                                            | format                                                           |
-| husky, lint-staged                                                                  | per `package.json`                                           | git hooks                                                        |
-| Dexie                                                                               | `dexie ^4.2.1`                                               | IndexedDB; schema changes only in B1                             |
-| vite-plugin-pwa                                                                     | `^2.0.0`                                                     | PWA, precache                                                    |
-| Vitest                                                                              | `vitest ^4.0.16`                                             | unit tests; run as `npx vitest run`                              |
-| size-limit                                                                          | not installed                                                | bundle budget, owner CI (deferred)                               |
-| gitleaks                                                                            | not installed                                                | secret scanning, owner CI (deferred)                             |
-| knip                                                                                | run via `npx` at the version recorded in `docs/knip-a.txt`   | dead-code report; never auto-applied; not a dependency in Path A |
+| Tool                                                                                | Version (per `package.json`)                                          | Role                                                             |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Node                                                                                | 24.x (local); CI alignment deferred (MAP §10 deferred items)          | runtime                                                          |
+| Vue 3, Vite, TypeScript                                                             | `vue ^3.5.48`, `vite ^5.1.6`, `typescript ~5.4.0`                     | framework, bundler, language                                     |
+| `vue-tsc`                                                                           | per `package.json`                                                    | type-check (`npm run type-check`)                                |
+| ESLint 9 (flat), `typescript-eslint`, `eslint-plugin-vue`, `eslint-config-prettier` | `eslint ^9.39.5`                                                      | lint (`eslint.config.mjs`)                                       |
+| Prettier 3                                                                          | `prettier ^3.2.5`                                                     | format                                                           |
+| husky, lint-staged                                                                  | per `package.json`                                                    | git hooks                                                        |
+| Dexie                                                                               | `dexie ^4.2.1`                                                        | IndexedDB; schema changes only in B1                             |
+| vite-plugin-pwa                                                                     | `^2.0.0`                                                              | PWA, precache                                                    |
+| Vitest                                                                              | `vitest ^4.0.16`                                                      | unit tests; run as `npx vitest run`                              |
+| size-limit                                                                          | not installed                                                         | bundle budget, owner CI (deferred)                               |
+| gitleaks                                                                            | not installed                                                         | secret scanning, owner CI (deferred)                             |
+| knip                                                                                | run via `npx` at the version recorded in `docs/decisions-a.md` (A0.4) | dead-code report; never auto-applied; not a dependency in Path A |
 
 **Test command rule.** `npm run test:unit` runs `vitest` in watch mode in a terminal. Always use `npx vitest run` in agent and gate commands.
 

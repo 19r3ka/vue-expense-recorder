@@ -66,3 +66,20 @@ Audit for T0.8 on `main` @ `fddf9b6` (run with `npm outdated`, `npm view`, and u
 
 - `npm outdated` also lists other packages outside this task's scope (e.g. ESLint 10, Pinia 4, Vue Router 5); do not bundle them with T0.8/T0.9/T0.10.
 - Local Node is 24.x; the deploy workflow still uses Node 20 (tracked in MAP §10 item 11) and must be >= 20.19 for Vite 7/8 and PWA 2.
+
+## Path A baseline measurements — 2026-12-24
+
+No dependency or tool version changes were made in Path A (A0–A5).
+
+- A0.3 baseline on `main` @ `ad6ca4c`:
+  - `npm run type-check`: exit 2 (1 TS error in `LocationPickerModal.vue`)
+  - `npx vitest run`: exit 0 (27 files, 144 tests)
+  - `npm run build`: exit 1 (same TS error)
+  - `npm run lint`: exit 1 (7 problems: 1 error, 6 warnings)
+  - `npm run format:check`: exit 2 (2 style warnings, 1 parse error)
+- A2.6 after Path A lint/type/format fixes:
+  - `npm run type-check`: exit 0
+  - `npx vitest run`: exit 0 (26 files, 140 tests; one removed-module spec deleted in A1.5)
+  - `npm run build`: exit 0
+  - `npm run lint`: exit 0
+  - `npm run format:check`: exit 0

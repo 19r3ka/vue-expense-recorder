@@ -37,7 +37,7 @@ Verified against the uploaded archive `vue-expense-recorder-main_20261224.zip` (
 
 **Dependencies (`package.json`)**
 
-- Firebase and VueFire: absent from `package.json`. Removed (T0.2).
+- Firebase and VueFire: absent from `package.json` and `src`. Removed (T0.2); `grep -rn -i "firebase\|vuefire" package.json src` prints nothing (verified 2026-12-24).
 - Vuetify: not a dependency. `src/config/vuetify.ts` is an empty file (0 bytes).
 - `uuid`: absent from `package.json`. `crypto.randomUUID()` is used.
 - `zod` `^4.6.7`, `vue` `^3.5.48`, `vue-i18n` `^11.5.2`, `vite-plugin-pwa` `^2.0.0`, `eslint` `^9.39.5` (flat config `eslint.config.mjs` present, `.eslintrc.cjs` absent).
@@ -69,7 +69,7 @@ Verified against the uploaded archive `vue-expense-recorder-main_20261224.zip` (
 
 **Tests**
 
-- 27 files match `*.spec.*` or `*.test.*` outside `node_modules`. The v2 figure "87 tests across 14 files" is stale. The exact count is measured in A5.3.
+- Measured 2026-12-24 with `npx vitest run`: 27 test files, 144 tests, all passing. The v2 figure "87 tests across 14 files" is stale.
 
 **Audit history (`docs/audit/2026-12-19-audit.json`)**
 
@@ -128,7 +128,7 @@ Only the phases below may be started, in order. Each phase is one PR. Inside a p
 
 ### PR-00 — Plan amendment (owner merges first)
 
-- [ ] Replace `MAP.md` and `PROTOCOL.md` with v3 from this change.
+- [x] Replace `MAP.md` and `PROTOCOL.md` with v3 from this change. Done: PR #17 merged to `main`; decisions D1–D3 and D5–D9 answered 2026-12-24, D4 still pending a concrete IP (A6.2–A6.4).
   - _Done when:_ both files merged to `main`, and §10 decisions D2–D9 are answered (D4 may be answered later; see A6).
   - _Gate:_ owner merge.
 
