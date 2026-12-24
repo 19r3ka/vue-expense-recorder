@@ -275,7 +275,7 @@ function handleConfirm() {
                     variant="outline"
                     size="sm"
                     class="shrink-0 border-slate-700 bg-slate-900 text-slate-200"
-                    :disabled="!isValidCoords(coords.value)"
+                    :disabled="!isValidCoords(coords)"
                     @click="recenterOnUser"
                   >
                     My location

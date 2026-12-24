@@ -1,0 +1,61 @@
+Unused files (44)
+public/tesseract/tesseract-core-lstm.js: public/tesseract/tesseract-core-lstm.js
+public/tesseract/tesseract-core-lstm.wasm.js: public/tesseract/tesseract-core-lstm.wasm.js
+public/tesseract/tesseract-core-relaxedsimd-lstm.js: public/tesseract/tesseract-core-relaxedsimd-lstm.js
+public/tesseract/tesseract-core-relaxedsimd-lstm.wasm.js: public/tesseract/tesseract-core-relaxedsimd-lstm.wasm.js
+public/tesseract/tesseract-core-relaxedsimd.js: public/tesseract/tesseract-core-relaxedsimd.js
+public/tesseract/tesseract-core-relaxedsimd.wasm.js: public/tesseract/tesseract-core-relaxedsimd.wasm.js
+public/tesseract/tesseract-core-simd-lstm.js: public/tesseract/tesseract-core-simd-lstm.js
+public/tesseract/tesseract-core-simd-lstm.wasm.js: public/tesseract/tesseract-core-simd-lstm.wasm.js
+public/tesseract/tesseract-core-simd.js: public/tesseract/tesseract-core-simd.js
+public/tesseract/tesseract-core-simd.wasm.js: public/tesseract/tesseract-core-simd.wasm.js
+public/tesseract/tesseract-core.js: public/tesseract/tesseract-core.js
+public/tesseract/tesseract-core.wasm.js: public/tesseract/tesseract-core.wasm.js
+public/tesseract/worker.min.js: public/tesseract/worker.min.js
+specs/001-strict-schema-refactor/contracts/domain-schema.ts: specs/001-strict-schema-refactor/contracts/domain-schema.ts
+specs/002-itemized-expenses/contracts/expense.schema.ts: specs/002-itemized-expenses/contracts/expense.schema.ts
+specs/003-granular-ledger/contracts/expense.schema.ts: specs/003-granular-ledger/contracts/expense.schema.ts
+specs/004-visual-insights-dashboard/contracts/analytics.contract.ts: specs/004-visual-insights-dashboard/contracts/analytics.contract.ts
+specs/005-expense-geo-map/contracts/location.contract.ts: specs/005-expense-geo-map/contracts/location.contract.ts
+specs/007-receipt-capture/contracts/receipt.schema.ts: specs/007-receipt-capture/contracts/receipt.schema.ts
+src/components/dashboard/BudgetSummaryCard.vue: src/components/dashboard/BudgetSummaryCard.vue
+src/components/dashboard/CategoryBreakdown.vue: src/components/dashboard/CategoryBreakdown.vue
+src/components/dashboard/HealthScoreCard.vue: src/components/dashboard/HealthScoreCard.vue
+src/components/dashboard/ScroogeGradeCard.vue: src/components/dashboard/ScroogeGradeCard.vue
+src/components/dashboard/StatCard.vue: src/components/dashboard/StatCard.vue
+src/components/map/MapMarker.vue: src/components/map/MapMarker.vue
+src/components/ui/ImagePreviewModal.vue: src/components/ui/ImagePreviewModal.vue
+src/components/ui/table/Table.vue: src/components/ui/table/Table.vue
+src/components/ui/table/TableBody.vue: src/components/ui/table/TableBody.vue
+src/components/ui/table/TableCaption.vue: src/components/ui/table/TableCaption.vue
+src/components/ui/table/TableCell.vue: src/components/ui/table/TableCell.vue
+src/components/ui/table/TableHead.vue: src/components/ui/table/TableHead.vue
+src/components/ui/table/TableHeader.vue: src/components/ui/table/TableHeader.vue
+src/components/ui/table/TableRow.vue: src/components/ui/table/TableRow.vue
+src/components/ui/table/index.ts: src/components/ui/table/index.ts
+src/composables/health/useHealthCorrelation.ts: src/composables/health/useHealthCorrelation.ts
+src/composables/useDateTimeFunctions.ts: src/composables/useDateTimeFunctions.ts
+src/composables/useErrorHandling.ts: src/composables/useErrorHandling.ts
+src/composables/useGeolocationMap.ts: src/composables/useGeolocationMap.ts
+src/config/database.ts: src/config/database.ts
+src/config/geocoding.ts: src/config/geocoding.ts
+src/config/vuetify.ts: src/config/vuetify.ts
+src/data/time.ts: src/data/time.ts
+src/errors/BaseError.ts: src/errors/BaseError.ts
+src/types/budget.ts: src/types/budget.ts
+Unused dependencies (1)
+package.json: @types/browser-image-compression, @vuelidate/core, @vuelidate/validators, apexcharts, radix-vue, vue3-apexcharts
+Unused exports (8)
+src/components/ui/card/index.ts: CardFooter
+src/components/ui/select/index.ts: SelectGroup, SelectItemText, SelectLabel, SelectSeparator
+src/data/currencies.ts: default, getCurrencyData
+src/db/dexie.ts: ExpenseDatabase
+src/plugins/i18n.ts: i18n, loadLocaleMessages, switchLocale, SUPPORTED_LOCALES
+src/plugins/pinia.ts: pinia
+src/schemas/expense.schema.ts: CurrencyCodeSchema, GeoLocationSchema, BudgetPeriodSchema
+src/schemas/receipt.schema.ts: ReceiptImageMetadataSchema, OCRResultSchema, DraftStatusSchema, DraftReceiptSchema, ExpenseReceiptExtension
+Unused exported types (4)
+src/composables/formatting/useFormattingProvider.ts: FormattingTools
+src/data/currencies.ts: Currency, CurrencyData
+src/errors/AppErrors.ts: AppErrorType, BaseError
+src/utils/math/scroogeAggregator.ts: CategoryStats
