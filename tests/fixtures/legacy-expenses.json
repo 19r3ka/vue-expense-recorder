@@ -1,0 +1,55 @@
+{
+  "valid": {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "userId": "user-1",
+    "description": "Valid expense",
+    "amount": 10.5,
+    "currency": "XOF",
+    "category": "Food",
+    "date": "2026-01-15T12:00:00.000Z",
+    "items": [
+      {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "description": "Lunch",
+        "category": "Food",
+        "quantity": 1,
+        "unitPrice": 10.5,
+        "total": 10.5
+      }
+    ],
+    "createdAt": "2026-01-15T12:00:00.000Z",
+    "updatedAt": "2026-01-15T12:00:00.000Z"
+  },
+  "legacyWithItems": {
+    "id": "33333333-3333-4333-8333-333333333333",
+    "userId": "user-1",
+    "description": "Legacy market",
+    "amount": 12.5,
+    "currency": "usd",
+    "category": "Groceries",
+    "date": "2026-01-16T09:30:00.000Z",
+    "items": [
+      {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "description": "Produce",
+        "category": "Food",
+        "quantity": 1,
+        "unitPrice": 12.5,
+        "total": 12.5
+      }
+    ],
+    "createdAt": "2026-01-16T09:30:00.000Z",
+    "updatedAt": "2026-01-16T09:30:00.000Z"
+  },
+  "legacyWithoutItems": {
+    "id": "55555555-5555-4555-8555-555555555555",
+    "userId": "user-1",
+    "description": "Coffee",
+    "amount": 7,
+    "currency": "XOF",
+    "category": "Food",
+    "date": "2026-01-17T08:00:00.000Z",
+    "createdAt": "2026-01-17T08:00:00.000Z",
+    "updatedAt": "2026-01-17T08:00:00.000Z"
+  }
+}

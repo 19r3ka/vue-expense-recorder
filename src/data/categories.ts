@@ -14,6 +14,8 @@ export const CATEGORIES = [
 
 export type Category = (typeof CATEGORIES)[number]
 
+export const DEFAULT_CATEGORY: Category = 'Other'
+
 export const Category = CATEGORIES.reduce<Record<string, string>>((acc, category) => {
   acc[category] = category
   return acc
