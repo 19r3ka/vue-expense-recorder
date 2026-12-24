@@ -15,9 +15,15 @@ export function useOCR() {
 
   const initializeWorker = async () => {
     try {
-      worker = await createWorker('eng')
+      const tessBasePath = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/tesseract/`
+      const tessBaseUrl = new URL(tessBasePath, window.location.origin).href
 
-      // That's it! worker is now ready to use.
+      worker = await createWorker('eng', undefined, {
+        workerPath: `${tessBaseUrl}worker.min.js`,
+        corePath: tessBaseUrl,
+        langPath: tessBaseUrl
+      })
+
       status.value = 'ready'
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Failed to initialize OCR'
