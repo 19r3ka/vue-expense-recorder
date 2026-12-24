@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import VueApexCharts from 'vue3-apexcharts'
 import { categoryDetails, Category } from '@/data/categories'
+import { getCategoryLabel } from '@/utils/categoryLabel'
 
 const props = defineProps<{
   distribution: Array<{ category: string; amount: number; percentage: number }>
 }>()
+
+const { t } = useI18n()
 
 const chartOptions = computed(() => ({
   chart: {
@@ -55,7 +59,7 @@ const chartOptions = computed(() => ({
       }
     }
   },
-  labels: props.distribution.map((d) => d.category),
+  labels: props.distribution.map((d) => getCategoryLabel(d.category, t)),
   colors: props.distribution.map((d) => {
     // Map category to color from categoryDetails
     const cat = d.category as Category

@@ -191,7 +191,6 @@ function handleConfirm() {
                 class="h-full w-full"
                 v-model:zoom="zoom"
                 v-model:center="center"
-                :use-global-leaflet="false"
                 :options="{ maxZoom: 19 }"
                 @click="handleMapClick"
               >

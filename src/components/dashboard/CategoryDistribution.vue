@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
+import { getCategoryLabel } from '@/utils/categoryLabel'
 
 interface CategoryItem {
   name: string
@@ -11,6 +13,8 @@ const props = defineProps<{
   distribution: CategoryItem[]
   totalSpend: number
 }>()
+
+const { t } = useI18n()
 
 const sortedDistribution = computed(() =>
   [...props.distribution].sort((a, b) => b.amount - a.amount)
@@ -35,7 +39,9 @@ const sortedDistribution = computed(() =>
 
         <div v-for="item in sortedDistribution" :key="item.name" class="space-y-1.5">
           <div class="flex justify-between items-end text-[10px] font-mono">
-            <span class="text-slate-300 uppercase truncate">{{ item.name }}</span>
+            <span class="text-slate-300 uppercase truncate">{{
+              getCategoryLabel(item.name, t)
+            }}</span>
             <span class="text-slate-400 tabular-nums">
               {{ ((item.amount / totalSpend) * 100).toFixed(0) }}%
             </span>

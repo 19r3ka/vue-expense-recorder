@@ -196,10 +196,10 @@ function handleLocationConfirm(location: GeoLocation) {
 </script>
 
 <template>
-  <TransitionRoot as="template" :show="open">
+  <TransitionRoot as="div" :show="open">
     <Dialog as="div" class="relative z-[100]" @close="emit('close')">
       <TransitionChild
-        as="template"
+        as="div"
         enter="ease-out duration-300"
         enter-from="opacity-0"
         enter-to="opacity-100"
@@ -215,7 +215,8 @@ function handleLocationConfirm(location: GeoLocation) {
           class="flex min-h-full items-end justify-center p-0 text-center sm:items-center sm:p-4"
         >
           <TransitionChild
-            as="template"
+            as="div"
+            class="w-full"
             enter="ease-out duration-300"
             enter-from="translate-y-full opacity-0 sm:scale-95"
             enter-to="translate-y-0 opacity-100 sm:scale-100"
@@ -388,10 +389,10 @@ function handleLocationConfirm(location: GeoLocation) {
     </Dialog>
 
     <!-- Delete Confirmation -->
-    <TransitionRoot as="template" :show="showDeleteConfirm">
+    <TransitionRoot as="div" :show="showDeleteConfirm">
       <Dialog as="div" class="relative z-[110]" @close="showDeleteConfirm = false">
         <TransitionChild
-          as="template"
+          as="div"
           enter="ease-out duration-300"
           enter-from="opacity-0"
           enter-to="opacity-100"
@@ -405,7 +406,8 @@ function handleLocationConfirm(location: GeoLocation) {
         <div class="fixed inset-0 z-10 overflow-y-auto">
           <div class="flex min-h-full items-center justify-center p-4 text-center">
             <TransitionChild
-              as="template"
+              as="div"
+              class="w-full"
               enter="ease-out duration-300"
               enter-from="opacity-0 scale-95"
               enter-to="opacity-100 scale-100"
