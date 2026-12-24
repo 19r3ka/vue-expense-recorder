@@ -146,3 +146,7 @@ A1.6 done: decision line and both TODOs recorded above.
 - From `dist/sw.js` precache manifest: 58 entries covering 37 unique URLs (21 duplicate URLs); unique file size sum: 47,641,104 bytes = 46,524.52 KiB = 45.43 MiB.
 - Tesseract share: 40 of 58 manifest entries (20 unique URLs), 46,377,722 bytes = 45,290.74 KiB = 44.23 MiB, about 97.35% of unique precache bytes.
 - Non-Tesseract unique precache assets: 17 URLs, 1,263,382 bytes.
+
+### A4.4 Tesseract precache exclusion
+
+- Skipped per D3 = defer (owner decision 2026-12-24). No `globIgnores` or `vite.config.ts` change made.
