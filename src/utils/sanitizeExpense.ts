@@ -32,6 +32,7 @@ export const sanitizeExpense = (data: unknown): Expense => {
       items = partial.items as Expense['items']
     }
 
+    // Fabricates a line item for legacy records without items; B1 replaces this with schema v4 migration.
     if (!items || items.length === 0) {
       items = [
         {
