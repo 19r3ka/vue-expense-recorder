@@ -34,7 +34,7 @@ export function useGeolocationMap() {
       )
       const data = await response.json()
       return data.display_name || ''
-    } catch (e) {
+    } catch {
       return ''
     }
   }
