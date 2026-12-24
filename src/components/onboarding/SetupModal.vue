@@ -13,7 +13,7 @@ import {
 import { currencyCodes } from '@/data/currencies'
 import { useSettingsStore } from '@/stores/settings'
 
-const props = defineProps<{
+defineProps<{
   open: boolean
 }>()
 
@@ -36,7 +36,7 @@ async function requestLocation() {
         longitude: position.coords.longitude
       })
       locationStatus.value = 'granted'
-    } catch (e) {
+    } catch {
       locationStatus.value = 'denied'
     }
   } else {

@@ -44,10 +44,8 @@ describe('stringUtils', () => {
 
     it('returns empty string for empty items', () => {
       expect(generateDescriptionFromItems([])).toBe('')
-      // @ts-ignore - testing invalid input
-      expect(generateDescriptionFromItems(undefined as unknown as { description: string }[])).toBe(
-        ''
-      )
+      // @ts-expect-error - testing invalid input
+      expect(generateDescriptionFromItems(undefined)).toBe('')
     })
 
     it('returns single item name', () => {

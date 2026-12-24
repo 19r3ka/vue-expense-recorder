@@ -11,12 +11,11 @@ import {
   Map as MapIcon,
   ChevronLeft,
   ChevronRight,
-  Camera,
   Lightbulb
 } from 'lucide-vue-next'
 import { ref, onMounted, computed, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { format, subMonths, addMonths } from 'date-fns'
+import { format, subMonths } from 'date-fns'
 import { getCategoryLabel } from '@/utils/categoryLabel'
 import { useExpensesStore } from '@/stores/expenses'
 import { useBudgetsStore } from '@/stores/budgets'

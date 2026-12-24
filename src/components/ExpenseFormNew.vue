@@ -17,15 +17,7 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { toast } from 'vue-sonner'
-import {
-  Loader2,
-  MapPin,
-  Wand2,
-  Map as MapIcon,
-  X,
-  TriangleAlert,
-  RefreshCw
-} from 'lucide-vue-next'
+import { Loader2, MapPin, Wand2, Map as MapIcon, X, RefreshCw } from 'lucide-vue-next'
 import LocationPickerModal from '@/components/map/LocationPickerModal.vue'
 import type { GeoLocation } from '@/types/location'
 import type { ExpenseItem } from '@/schemas/expense.schema'
