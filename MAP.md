@@ -128,7 +128,7 @@ Only the phases below may be started, in order. Each phase is one PR. Inside a p
 
 ### PR-00 — Plan amendment (owner merges first)
 
-- [ ] Replace `MAP.md` and `PROTOCOL.md` with v3 from this change.
+- [x] Replace `MAP.md` and `PROTOCOL.md` with v3 from this change. Done: PR #17 merged to `main`; decisions D1–D3 and D5–D9 answered 2026-12-24, D4 still pending a concrete IP (A6.2–A6.4).
   - _Done when:_ both files merged to `main`, and §10 decisions D2–D9 are answered (D4 may be answered later; see A6).
   - _Gate:_ owner merge.
 
