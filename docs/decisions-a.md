@@ -176,3 +176,15 @@ Command: `npm run type-check && npx vitest run && npm run build && npm run lint 
 - `npm run build`: exit 0 — PWA v2.0.0, 58 precache entries (46,524.19 KiB)
 - `npm run lint`: exit 0 — 0 problems
 - `npm run format:check`: exit 0 — all matched files formatted
+
+### A7.2 A0.3 vs A7.1 comparison
+
+| Command                | A0.3 baseline                      | A7.1 closure                 | Status               |
+| ---------------------- | ---------------------------------- | ---------------------------- | -------------------- |
+| `npm run type-check`   | exit 2 (1 TS error)                | exit 0                       | fixed, no regression |
+| `npx vitest run`       | exit 0 (27 files, 144 tests)       | exit 0 (27 files, 144 tests) | no regression        |
+| `npm run build`        | exit 1 (TS error in type-check)    | exit 0                       | fixed, no regression |
+| `npm run lint`         | exit 1 (7 problems)                | exit 0                       | fixed, no regression |
+| `npm run format:check` | exit 2 (2 warnings, 1 parse error) | exit 0                       | fixed, no regression |
+
+No command regressed; no exceptions needed.
