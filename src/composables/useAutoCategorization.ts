@@ -1,5 +1,6 @@
 import { Category } from '@/data/categories'
 import type { ExpenseItem } from '@/schemas/expense.schema'
+import { suggestCategory, type CategoryHistoryRow } from '@/utils/suggestCategory'
 
 // Simple keyword map
 const RULES: Record<string, Category> = {
@@ -103,8 +104,13 @@ export function useAutoCategorization() {
     return maxCat
   }
 
+  function suggestFromHistory(key: string, history: CategoryHistoryRow[]): Category | null {
+    return suggestCategory(key, history)
+  }
+
   return {
     predictCategory,
-    deriveMainCategory
+    deriveMainCategory,
+    suggestFromHistory
   }
 }

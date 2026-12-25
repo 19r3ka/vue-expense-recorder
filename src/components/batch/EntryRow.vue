@@ -7,7 +7,11 @@ import PlacePicker from '@/components/map/PlacePicker.vue'
 import type { PlaceSelection } from '@/utils/resolvePlaceSelection'
 
 const props = withDefaults(
-  defineProps<{ date?: string; places?: Array<{ id: string; name: string }> }>(),
+  defineProps<{
+    date?: string
+    places?: Array<{ id: string; name: string }>
+    suggestion?: string | null
+  }>(),
   { date: undefined, places: () => [] }
 )
 const emit = defineEmits<{ save: [BatchRow] }>()
@@ -55,6 +59,9 @@ function submit() {
   <div class="entry-row space-y-1">
     <input v-model="amountText" aria-label="Amount" inputmode="decimal" placeholder="Amount" />
     <input v-model="currency" aria-label="Currency" />
+    <button v-if="suggestion" type="button" class="suggestion-chip" @click="category = suggestion">
+      {{ suggestion }}
+    </button>
     <div class="chips">
       <button
         v-for="cat in CATEGORIES"
