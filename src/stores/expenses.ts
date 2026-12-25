@@ -94,36 +94,50 @@ export const useExpensesStore = defineStore('expenses', () => {
     }
   }
 
-  async function updateExpense(expense: Expense): Promise<Result<Expense, AppError>> {
+  async function updateExpense(expenseData: Expense): Promise<Result<Expense, AppError>> {
     state.loading = true
     state.error = null
 
-    // Ensure total matches items if items exist
-    if (expense.items && expense.items.length > 0) {
-      expense.amount = calculateExpenseTotal(expense.items)
+    let record: ExpenseV4 | null = null
+    const v4 = ExpenseV4Schema.safeParse(expenseData)
+    if (v4.success) {
+      record = v4.data
+    } else {
+      const legacy = ExpenseSchema.safeParse(expenseData)
+      if (legacy.success) {
+        record = migrateExpenseV3(legacy.data)
+        if (!record.note) record.note = legacy.data.description
+        if (legacy.data.location?.label) record.place_label_override = legacy.data.location.label
+      }
     }
-
-    const validation = ExpenseSchema.safeParse(expense)
-    if (!validation.success) {
-      const error = createValidationError(
-        'Validation failed: ' + validation.error.issues[0].message,
-        validation.error.issues[0].path.join('.')
-      )
+    if (!record) {
+      const error = createValidationError('Validation failed: invalid expense data', 'expense')
       state.error = error
       state.loading = false
       return err(error)
     }
 
+    const existing = state.expenses.find((e) => e.id === record!.id)
+    const existingVersion =
+      existing && typeof (existing as unknown as { version?: unknown }).version === 'number'
+        ? (existing as unknown as { version: number }).version
+        : record.version
+    record = {
+      ...record,
+      version: (existingVersion ?? 1) + 1,
+      updated_at: new Date().toISOString()
+    }
+    const view = toView(record)
+
     try {
-      await db.expenses.put(expense)
-      const index = state.expenses.findIndex((e) => e.id === expense.id)
+      await db.expenses.put(record)
+      const index = state.expenses.findIndex((e) => e.id === record!.id)
       if (index !== -1) {
-        state.expenses[index] = expense
+        state.expenses[index] = view
       } else {
-        // Should not happen if updating existing, but good to handle
-        state.expenses.unshift(expense)
+        state.expenses.unshift(view)
       }
-      return ok(expense)
+      return ok(view)
     } catch (e) {
       const error = createDatabaseError('Failed to update expense', 'write', e)
       state.error = error

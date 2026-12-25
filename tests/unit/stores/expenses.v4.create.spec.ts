@@ -50,4 +50,36 @@ describe('createExpense v4', () => {
       })
     )
   })
+
+  it('increments version 1 to 2 on edit and preserves fields', async () => {
+    const store = useExpensesStore()
+    const created = await store.createExpense({
+      id: '22222222-2222-4222-8222-222222222222',
+      version: 1,
+      created_at: '2026-01-15T12:00:00.000Z',
+      updated_at: '2026-01-15T12:00:00.000Z',
+      deleted_at: null,
+      occurred_on: '2026-01-15',
+      amount_original: 1250,
+      currency: 'EUR',
+      category: 'Food',
+      category_source: 'manual',
+      place_id: null,
+      place_label_override: null,
+      location: null,
+      note: 'Lunch'
+    })
+    expect(created.success).toBe(true)
+    if (!created.success) return
+    const updated = await store.updateExpense({
+      ...(created.data as never),
+      note: 'Dinner'
+    } as never)
+    expect(updated.success).toBe(true)
+    if (updated.success) {
+      expect((updated.data as unknown as { version: number }).version).toBe(2)
+      expect(updated.data.note).toBe('Dinner')
+      expect((updated.data as unknown as { amount_original: number }).amount_original).toBe(1250)
+    }
+  })
 })
