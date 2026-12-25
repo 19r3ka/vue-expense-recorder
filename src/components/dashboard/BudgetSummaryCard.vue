@@ -1,13 +1,16 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { Heart } from 'lucide-vue-next'
 import { useFormatting } from '@/composables/formatting/useFormattingProvider'
+import { budgetStatus } from '@/utils/budgetStatus'
 
-defineProps<{
+const props = defineProps<{
   remaining: number
   cap: number
   currency: string
   healthScore: string
 }>()
+const status = computed(() => budgetStatus(props.cap, props.cap - props.remaining))
 
 const { formatCurrency } = useFormatting()
 
@@ -23,6 +26,7 @@ const splitCurrency = (val: number, currency: string) => {
 
 <template>
   <div
+    :data-status="status"
     class="relative overflow-hidden rounded-3xl border border-border bg-card p-6 shadow-2xl shadow-indigo-500/5 transition-all hover:border-primary/20"
   >
     <!-- Background Gradient Glow -->
