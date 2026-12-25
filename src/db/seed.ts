@@ -209,7 +209,8 @@ export function generateSeedExpenses(
       amount_original: toMinor(amount, currency),
       category_source: 'legacy',
       place_id: null,
-      place_label_override: location.label
+      place_label_override: location.label,
+      note: null
     }
     expenses.push(record as unknown as Expense)
   }
