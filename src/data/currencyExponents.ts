@@ -24,6 +24,7 @@ export const CURRENCY_EXPONENTS: Record<string, number> = {
   BYN: 2,
   BZD: 2,
   CAD: 2,
+  CHF: 2,
   CDF: 2,
   CHE: 2,
   CHW: 2,
