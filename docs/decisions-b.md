@@ -24,3 +24,7 @@
 | `npm run type-check` | 0         | pass                          |
 | `npx vitest run`     | 0         | 27 files, 144 tests passed    |
 | `npm run build`      | 0         | pass; PWA 58 precache entries |
+
+## F1.1 OCR worker call (current)
+
+- `src/composables/useOCR.ts:18-25`: derives same-origin local base from `import.meta.env.BASE_URL` + `tesseract/`; calls `createWorker('eng', undefined, { workerPath, corePath, langPath })`.
