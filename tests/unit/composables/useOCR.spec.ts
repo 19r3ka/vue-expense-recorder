@@ -145,4 +145,18 @@ describe('useOCR', () => {
 
     expect(terminate).toHaveBeenCalledTimes(1)
   })
+  it('uses same-origin local tesseract asset URLs', async () => {
+    mocks.createWorker.mockResolvedValue({
+      recognize: vi.fn().mockResolvedValue({ data: { text: '', confidence: 0, lines: [] } }),
+      terminate: vi.fn().mockResolvedValue(undefined)
+    })
+    const { ocr } = mountOcr()
+    await ocr.scanImage(new Blob(['img'], { type: 'image/png' }))
+
+    const options = mocks.createWorker.mock.calls[0][2] as Record<string, string>
+    for (const value of [options.workerPath, options.corePath, options.langPath]) {
+      expect(value.startsWith(`${window.location.origin}/`)).toBe(true)
+      expect(value).toContain('/tesseract/')
+    }
+  })
 })
