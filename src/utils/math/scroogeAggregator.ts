@@ -1,6 +1,26 @@
 import { Category, categoryDetails } from '@/data/categories'
 import type { Expense, Budget } from '@/schemas/expense.schema'
 import { getDaysInMonth, getDate } from 'date-fns'
+import { toBase } from '@/utils/fx'
+import type { RateV4 } from '@/schemas/expense.v4.schema'
+
+export function expenseBaseAmount(
+  e: Expense | Record<string, unknown>,
+  rates: RateV4[] = []
+): number {
+  const raw = e as unknown as {
+    amount_original?: unknown
+    currency?: unknown
+    occurred_on?: unknown
+    amount?: unknown
+  }
+  if (typeof raw.amount_original === 'number' && typeof raw.currency === 'string') {
+    if (raw.currency === 'XOF') return raw.amount_original
+    const date = typeof raw.occurred_on === 'string' ? raw.occurred_on : '1970-01-01'
+    return toBase(raw.amount_original, raw.currency, date, rates)
+  }
+  return typeof raw.amount === 'number' ? raw.amount : 0
+}
 
 export interface BurnStats {
   burnRate: number
@@ -51,10 +71,11 @@ export function calculateGrade(score: number): string {
 export function calculateScroogeIndex(
   expenses: Expense[],
   budgets: Budget[],
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  rates: RateV4[] = []
 ): ScroogeIndexResult {
   const globalBudget = budgets.find((b) => b.categoryId === null)
-  const totalSpend = expenses.reduce((sum, e) => sum + e.amount, 0)
+  const totalSpend = expenses.reduce((sum, e) => sum + expenseBaseAmount(e, rates), 0)
 
   // 1. Velocity Score (40%)
   let velocityScore = 100
@@ -74,7 +95,7 @@ export function calculateScroogeIndex(
   if (globalBudget && globalBudget.limit > 0) {
     const spendByCategory: Record<string, number> = {}
     expenses.forEach((e) => {
-      spendByCategory[e.category] = (spendByCategory[e.category] || 0) + e.amount
+      spendByCategory[e.category] = (spendByCategory[e.category] || 0) + expenseBaseAmount(e, rates)
     })
 
     let totalOverspend = 0
@@ -130,10 +151,11 @@ export function calculateScroogeIndex(
 export function calculateBurnStats(
   expenses: Expense[],
   budgets: Budget[],
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  rates: RateV4[] = []
 ): BurnStats {
   const globalBudget = budgets.find((b) => b.categoryId === null)
-  const totalSpend = expenses.reduce((sum, e) => sum + e.amount, 0)
+  const totalSpend = expenses.reduce((sum, e) => sum + expenseBaseAmount(e, rates), 0)
 
   if (!globalBudget || globalBudget.limit <= 0) {
     return { burnRate: 0, pace: 0, isOverPace: false }
@@ -162,7 +184,7 @@ export function aggregateMonthlyVitality(
 ): AnalyticsSummary {
   const scrooge = calculateScroogeIndex(expenses, budgets, referenceDate)
   const burn = calculateBurnStats(expenses, budgets, referenceDate)
-  const totalSpend = expenses.reduce((sum, e) => sum + e.amount, 0)
+  const totalSpend = expenses.reduce((sum, e) => sum + expenseBaseAmount(e, rates), 0)
 
   const globalBudget = budgets.find((b) => b.categoryId === null)
   if (!globalBudget || globalBudget.limit <= 0) {
@@ -172,7 +194,7 @@ export function aggregateMonthlyVitality(
   // Identify Top 3 Over-Budget Categories
   const spendByCategory: Record<string, number> = {}
   expenses.forEach((e) => {
-    spendByCategory[e.category] = (spendByCategory[e.category] || 0) + e.amount
+    spendByCategory[e.category] = (spendByCategory[e.category] || 0) + expenseBaseAmount(e, rates)
   })
 
   const overBudgetCategories: CategoryStats[] = budgets
