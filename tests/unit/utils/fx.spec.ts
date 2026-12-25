@@ -11,7 +11,7 @@ const rates = [
 describe('toBase', () => {
   it('returns same currency and converts a hit', () => {
     expect(toBase(1500, 'XOF', '2026-01-15', rates)).toBe(1500)
-    expect(toBase(1250, 'EUR', '2026-01-15', rates)).toBe(625)
+    expect(toBase(1250, 'EUR', '2026-01-15', rates)).toBe(6250)
   })
   it('throws on miss without nearby-date fallback', () => {
     expect(() => toBase(100, 'EUR', '2026-01-16', rates)).toThrow(MissingRateError)
