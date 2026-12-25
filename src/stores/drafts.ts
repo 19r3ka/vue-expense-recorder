@@ -120,6 +120,7 @@ export function draftToExpenseV4(
 }
 
 import { shouldCaptureGps } from '@/utils/gpsWindow'
+import { incrementPending } from '@/utils/pendingCounter'
 
 export async function saveBatch(
   rows: BatchRow[],
@@ -150,6 +151,7 @@ export async function saveBatch(
   await db.transaction('rw', db.expenses, async () => {
     for (const record of records) await db.expenses.add(record as never)
   })
+  incrementPending(records.length)
   return records
 }
 

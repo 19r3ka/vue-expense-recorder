@@ -1,6 +1,7 @@
 import { db } from '@/db/dexie'
 import { ExpenseV4Schema, PlaceV4Schema, RateV4Schema } from '@/schemas/expense.v4.schema'
 import type { ExpenseV4, PlaceV4, RateV4 } from '@/schemas/expense.v4.schema'
+import { markExportSuccess } from '@/utils/pendingCounter'
 
 export interface ExportBundle {
   schema_version: 4
@@ -27,7 +28,9 @@ export async function exportAll(now: Date | string = new Date()): Promise<string
     places,
     rates
   }
-  return JSON.stringify(bundle)
+  const json = JSON.stringify(bundle)
+  markExportSuccess()
+  return json
 }
 
 export interface ImportResult {

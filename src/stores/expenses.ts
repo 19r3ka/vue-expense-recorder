@@ -5,6 +5,7 @@ import { ExpenseSchema, type Expense } from '@/schemas/expense.schema'
 import { ExpenseV4Schema, type ExpenseV4 } from '@/schemas/expense.v4.schema'
 import { fromMinor } from '@/utils/money'
 import { migrateExpenseV3 } from '@/db/migrations/v3ToV4'
+import { incrementPending } from '@/utils/pendingCounter'
 import type { ReceiptImageMetadata } from '@/schemas/receipt.schema'
 import { sanitizeExpense } from '@/utils/sanitizeExpense'
 import { ok, err, type Result } from '@/utils/result'
@@ -107,6 +108,7 @@ export const useExpensesStore = defineStore('expenses', () => {
     }
     try {
       await db.expenses.add(persisted as never)
+      incrementPending()
       state.expenses.unshift(view)
       return ok(view)
     } catch (e) {
