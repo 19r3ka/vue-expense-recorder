@@ -33,6 +33,7 @@ import { useDraftsStore } from '@/stores/drafts'
 import type { DraftReceipt } from '@/schemas/receipt.schema'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import SetupModal from '@/components/onboarding/SetupModal.vue'
+import { LEGACY_DASHBOARD } from '@/config/flags'
 
 const emit = defineEmits(['add-expense'])
 
@@ -211,7 +212,7 @@ function onInteractionEnd() {
 </script>
 
 <template>
-  <div class="space-y-3 pt-2 pb-safe">
+  <div v-if="LEGACY_DASHBOARD" class="space-y-3 pt-2 pb-safe">
     <!-- Header with Period Toggle -->
     <section class="px-4 py-2 flex items-center justify-between border-b border-slate-800/50">
       <div class="flex items-center gap-2">
@@ -431,6 +432,7 @@ function onInteractionEnd() {
     />
     <SetupModal :open="isSetupOpen" @close="isSetupOpen = false" />
   </div>
+  <div v-else class="p-8">Legacy analytics hidden</div>
 </template>
 
 <style scoped>

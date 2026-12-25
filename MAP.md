@@ -112,27 +112,27 @@ Phase status is recorded in the PR stack. The detailed Path A checklist is in th
 
 Branch `docs/b00-plan-v4`. Replaces this file and `PROTOCOL.md`.
 
-- [ ] **PR-00** Both files merged to `main`.
+- [x] **PR-00** Both files merged to `main` (done, PR #27).
   - _Done when:_ `grep -n "Status:\*\* v4" MAP.md` matches, and `grep -n "Protocol.*v4" PROTOCOL.md` matches.
 
 ### B0 — Verify and record (`docs/b0-verify`, AUTO)
 
-- [ ] **B0.1** Confirm Path A closure. Run `git log main --oneline | head -20` and check that A7 is merged.
+- [x] **B0.1** Confirm Path A closure. Run `git log main --oneline | head -20` and check that A7 is merged (done, PR #28).
   - _Done when:_ the closure commit is on `main`. If it is not, **STOP** (PROTOCOL §5.5).
-- [ ] **B0.2** Create `docs/decisions-b.md` with BD1–BD12 from §10, marked locked.
+- [x] **B0.2** Create `docs/decisions-b.md` with BD1–BD12 from §10, marked locked (done, PR #28).
   - _Done when:_ the file has 12 rows, each with a value.
-- [ ] **B0.3** Record the Gate B baseline in `docs/decisions-b.md`: `npm run type-check`, `npx vitest run`, `npm run build`, with exit codes.
+- [x] **B0.3** Record the Gate B baseline in `docs/decisions-b.md`: `npm run type-check`, `npx vitest run`, `npm run build`, with exit codes (done, PR #28).
   - _Done when:_ all three exit 0. If any fails, **STOP**.
 
 ### F1 — OCR local assets (`fix/ocr-local-assets`, AUTO, checked in H2)
 
-- [ ] **F1.1** Read `src/composables/useOCR.ts`. Record the current `createWorker` call and its line numbers in `docs/decisions-b.md`.
+- [x] **F1.1** Read `src/composables/useOCR.ts`. Record the current `createWorker` call and its line numbers in `docs/decisions-b.md` (done, PR #29).
   - _Done when:_ recorded.
-- [ ] **F1.2** List `public/tesseract/` with `ls`. Configure `createWorker` with explicit same-origin `workerPath`, `corePath`, and `langPath` that point at the files found there. Use the exact file names on disk.
+- [x] **F1.2** List `public/tesseract/` with `ls`. Configure `createWorker` with explicit same-origin `workerPath`, `corePath`, and `langPath` that point at the files found there. Use the exact file names on disk (done, PR #29).
   - _Done when:_ `grep -n "workerPath\|corePath\|langPath" src/composables/useOCR.ts` shows all three; `npm run build` exits 0. If a required file is missing from `public/tesseract/`, **STOP** and report the missing name.
-- [ ] **F1.3** Add `tests/unit/composables/useOCR.spec.ts`. Mock `tesseract.js` and assert that the three paths are local and same-origin.
+- [x] **F1.3** Add `tests/unit/composables/useOCR.spec.ts`. Mock `tesseract.js` and assert that the three paths are local and same-origin (done, PR #29).
   - _Done when:_ `npx vitest run tests/unit/composables/useOCR.spec.ts` exits 0.
-- [ ] **F1.4** After `npm run build`, confirm the Tesseract files are in `dist/`.
+- [x] **F1.4** After `npm run build`, confirm the Tesseract files are in `dist/` (done, PR #29).
   - _Done when:_ `ls dist/tesseract` lists the same file names as `public/tesseract`.
 
 _Phase VERIFY:_ type-check, `npx vitest run`, build. Human check: **H2** (B5.10).
@@ -141,19 +141,19 @@ _Phase VERIFY:_ type-check, `npx vitest run`, build. Human check: **H2** (B5.10)
 
 No runtime module imports the new files except tests.
 
-- [ ] **B1.1** Create `src/data/currencyExponents.ts` with an ISO 4217 exponent for every currency in `src/data/currencies.ts` (XOF 0, EUR 2, USD 2, and the rest). Export `exponentOf(code)`, which throws on unknown codes.
+- [x] **B1.1** Create `src/data/currencyExponents.ts` with an ISO 4217 exponent for every currency in `src/data/currencies.ts` (XOF 0, EUR 2, USD 2, and the rest). Export `exponentOf(code)`, which throws on unknown codes (done, PR #30).
   - _Done when:_ a unit test passes for every code in `currencies.ts`, and rejects `"ZZZ"`.
-- [ ] **B1.2** Create `src/utils/money.ts` with `toMinor(amount, currency)` and `fromMinor(minor, currency)`. Reject non-finite input, unknown currency, and non-integer minor values. Use `Math.round(amount × 10^exp)`.
+- [x] **B1.2** Create `src/utils/money.ts` with `toMinor(amount, currency)` and `fromMinor(minor, currency)`. Reject non-finite input, unknown currency, and non-integer minor values. Use `Math.round(amount × 10^exp)` (done, PR #30).
   - _Done when:_ `npx vitest run tests/unit/utils/money.spec.ts` exits 0 and covers 1234.50 EUR → 123450, 1500 XOF → 1500, round trips, and each rejection.
-- [ ] **B1.3** Create `src/schemas/expense.v4.schema.ts` matching §5. Do not import it anywhere in runtime code.
+- [x] **B1.3** Create `src/schemas/expense.v4.schema.ts` matching §5. Do not import it anywhere in runtime code (done, PR #30).
   - _Done when:_ a schema test accepts a valid record and rejects a float `amount_original`, a 2-letter currency, a non-date `occurred_on`, and an unknown category.
-- [ ] **B1.4** Create `src/schemas/receipt.schema.ts`. `items` is optional, and parsing never creates items.
+- [x] **B1.4** Create `src/schemas/receipt.schema.ts`. `items` is optional, and parsing never creates items (done, PR #30).
   - _Done when:_ tests cover with items, without items, and an invalid item.
-- [ ] **B1.5** Create `src/db/migrations/v3ToV4.ts` with pure `migrateExpenseV3(record)`. Apply: missing currency → XOF (BD5); label-only location → `place_id: null` and the label in `place_label_override` (BD3); date with time → date part only (BD4); `category_source: 'legacy'`.
+- [x] **B1.5** Create `src/db/migrations/v3ToV4.ts` with pure `migrateExpenseV3(record)`. Apply: missing currency → XOF (BD5); label-only location → `place_id: null` and the label in `place_label_override` (BD3); date with time → date part only (BD4); `category_source: 'legacy'` (done, PR #30).
   - _Done when:_ every record in `tests/fixtures/legacy-expenses.json` maps to output that passes the B1.3 schema.
-- [ ] **B1.6** Add `tests/unit/db/v3ToV4.spec.ts`, asserting each field for: valid, legacy with items, legacy without items, missing currency, label-only location, and timestamped date.
+- [x] **B1.6** Add `tests/unit/db/v3ToV4.spec.ts`, asserting each field for: valid, legacy with items, legacy without items, missing currency, label-only location, and timestamped date (done, PR #30).
   - _Done when:_ `npx vitest run tests/unit/db/v3ToV4.spec.ts` exits 0, and `git diff -- tests/fixtures` is empty.
-- [ ] **B1.7** Create `docs/category-map-legacy.csv` with the columns `legacy_value,count,proposed_category,approved`. Leave `approved` blank. Do not apply the mapping.
+- [x] **B1.7** Create `docs/category-map-legacy.csv` with the columns `legacy_value,count,proposed_category,approved`. Leave `approved` blank. Do not apply the mapping (done, PR #30).
   - _Done when:_ every distinct legacy category in the fixture has a row, and `grep -rn "category-map-legacy" src` prints nothing.
 
 _Phase VERIFY:_ type-check, `npx vitest run`, build.
@@ -162,145 +162,145 @@ _Phase VERIFY:_ type-check, `npx vitest run`, build.
 
 The only phase that changes the Dexie version.
 
-- [ ] **B2.1** In `src/db/dexie.ts`, keep v1–v3 unchanged. Add `version(4)` with `expenses` (indexes `occurred_on`, `deleted_at`, `category`), `places`, and `rates`. Its upgrade calls `migrateExpenseV3`.
+- [x] **B2.1** In `src/db/dexie.ts`, keep v1–v3 unchanged. Add `version(4)` with `expenses` (indexes `occurred_on`, `deleted_at`, `category`), `places`, and `rates`. Its upgrade calls `migrateExpenseV3` (done, PR #31).
   - _Done when:_ `grep -n "version(" src/db/dexie.ts` lists 1–4; `git diff` shows no change inside the v1–v3 blocks; type-check exits 0.
-- [ ] **B2.2** Add `toView(expenseV4)` to `src/stores/expenses.ts`, using `fromMinor`.
+- [x] **B2.2** Add `toView(expenseV4)` to `src/stores/expenses.ts`, using `fromMinor` (done, PR #31).
   - _Done when:_ tests cover XOF, EUR and USD; `git diff --stat` shows no `.vue` file changed.
-- [ ] **B2.3** `createExpense` writes a v4 record: UUID, `amount_original` via `toMinor`, currency, `version: 1`, `created_at`, `updated_at`, `occurred_on`. If there are no items, create one default item (T1.2).
+- [x] **B2.3** `createExpense` writes a v4 record: UUID, `amount_original` via `toMinor`, currency, `version: 1`, `created_at`, `updated_at`, `occurred_on`. If there are no items, create one default item (T1.2) (done, PR #31).
   - _Done when:_ a store test asserts the persisted shape.
-- [ ] **B2.4** Editing increments `version` and sets `updated_at`, and leaves other fields unchanged.
+- [x] **B2.4** Editing increments `version` and sets `updated_at`, and leaves other fields unchanged (done, PR #31).
   - _Done when:_ a test shows version 1 → 2.
-- [ ] **B2.5** `deleteExpense` sets `deleted_at`. Ordinary selectors filter tombstones. The raw table keeps the row.
+- [x] **B2.5** `deleteExpense` sets `deleted_at`. Ordinary selectors filter tombstones. The raw table keeps the row (done, PR #31).
   - _Done when:_ a test confirms the row is excluded from selectors and still in Dexie; `grep -rn "db.expenses" src` shows every call either filtering `deleted_at` or justified in the PR.
-- [ ] **B2.6** OCR draft confirmation in `src/stores/drafts.ts` converts to minor units and does not create a duplicate default item.
+- [x] **B2.6** OCR draft confirmation in `src/stores/drafts.ts` converts to minor units and does not create a duplicate default item (done, PR #31).
   - _Done when:_ a test shows a 12.50 EUR draft stored as 1250.
-- [ ] **B2.7** `src/db/seed.ts` writes v4 records.
+- [x] **B2.7** `src/db/seed.ts` writes v4 records (done, PR #31).
   - _Done when:_ every seeded record passes the B1.3 schema.
-- [ ] **B2.8** Create `src/utils/exportImport.ts` with `exportAll(now?)`. Output: `{ schema_version: 4, exported_at, expenses, places, rates }`, including tombstones. `now` is injectable.
+- [x] **B2.8** Create `src/utils/exportImport.ts` with `exportAll(now?)`. Output: `{ schema_version: 4, exported_at, expenses, places, rates }`, including tombstones. `now` is injectable (done, PR #31).
   - _Done when:_ two exports of the same data with the same injected time are byte-identical.
-- [ ] **B2.9** Add `importAll(json)`. Reject `schema_version > 4`. Validate every row. Write expenses, places and rates in one transaction. Skip identical IDs. Report conflicting IDs without overwriting. Any invalid row rejects the whole import.
+- [x] **B2.9** Add `importAll(json)`. Reject `schema_version > 4`. Validate every row. Write expenses, places and rates in one transaction. Skip identical IDs. Report conflicting IDs without overwriting. Any invalid row rejects the whole import (done, PR #31).
   - _Done when:_ tests cover valid import, duplicates, conflicts, future version, malformed row, injected failure with no partial writes, and export → import → export byte-identical.
-- [ ] **B2.10** Add Export and Import controls to `src/views/SettingsView.vue`, with success and failure messages.
+- [x] **B2.10** Add Export and Import controls to `src/views/SettingsView.vue`, with success and failure messages (done, PR #31).
   - _Done when:_ component tests cover both paths; `npm run build` exits 0.
-- [ ] **B2.11** Money invariant test: every persisted monetary field across the v4 writers is an integer.
+- [x] **B2.11** Money invariant test: every persisted monetary field across the v4 writers is an integer (done, PR #31).
   - _Done when:_ `npx vitest run tests/unit/db/money-invariant.spec.ts` exits 0.
-- [ ] **B2.12** HM: write `docs/device-checks/H1.md` (see §9, item 3).
+- [x] **B2.12** HM: write `docs/device-checks/H1.md` (see §9, item 3) (done, PR #31).
   - _Done when:_ the file is committed.
 
 _Phase VERIFY:_ type-check, `npx vitest run`, build. Human check: **H1**.
 
 ### B3 — Places (`feat/b3-places`, AUTO)
 
-- [ ] **B3.1** Create `src/stores/places.ts` with `createPlace`, `renamePlace`, `deletePlace` (soft), `listPlaces` (excludes tombstones).
+- [x] **B3.1** Create `src/stores/places.ts` with `createPlace`, `renamePlace`, `deletePlace` (soft), `listPlaces` (excludes tombstones) (done, PR #32).
   - _Done when:_ tests cover create, rename, delete, and exclusion.
-- [ ] **B3.2** Create `src/utils/clusterPlaces.ts` with pure `clusterPoints(points, 50)` using Haversine distance. Add `tests/fixtures/places-20.json`.
+- [x] **B3.2** Create `src/utils/clusterPlaces.ts` with pure `clusterPoints(points, 50)` using Haversine distance. Add `tests/fixtures/places-20.json` (done, PR #32).
   - _Done when:_ the 20-point fixture gives the expected clusters and centers, and boundary tests at 49.9 m and 50.1 m pass.
-- [ ] **B3.3** Create `src/utils/gpsWindow.ts` with `shouldCaptureGps(occurredAtIso, nowIso)`. True only when 0 ≤ now − occurred < 5 min.
+- [x] **B3.3** Create `src/utils/gpsWindow.ts` with `shouldCaptureGps(occurredAtIso, nowIso)`. True only when 0 ≤ now − occurred < 5 min (done, PR #32).
   - _Done when:_ tests show 4:59 → true, 5:00 → false, future → false, invalid date → false.
-- [ ] **B3.4** Create `src/utils/resolvePlaceSelection.ts`. Returns exactly one of `{ place_id }` or `{ place_label_override }`. Empty input throws.
+- [x] **B3.4** Create `src/utils/resolvePlaceSelection.ts`. Returns exactly one of `{ place_id }` or `{ place_label_override }`. Empty input throws (done, PR #32).
   - _Done when:_ tests cover chip selection, free text, empty, and an invalid selection.
-- [ ] **B3.5** Create `src/components/map/PlacePicker.vue` with frequent-place chips, free text, and an optional pin. It emits only the B3.4 result.
+- [x] **B3.5** Create `src/components/map/PlacePicker.vue` with frequent-place chips, free text, and an optional pin. It emits only the B3.4 result (done, PR #32).
   - _Done when:_ component tests cover chip, text, and empty input.
-- [ ] **B3.6** Integrate `PlacePicker` into `src/components/map/LocationPickerModal.vue` and `src/components/ExpenseFormNew.vue`. Cancelling triggers no GPS capture.
+- [x] **B3.6** Integrate `PlacePicker` into `src/components/map/LocationPickerModal.vue` and `src/components/ExpenseFormNew.vue`. Cancelling triggers no GPS capture (done, PR #32).
   - _Done when:_ component tests pass, including the cancel case; existing tests pass unchanged.
 
 _Phase VERIFY:_ type-check, `npx vitest run`, build.
 
 ### B4 — FX and analytics (`feat/b4-fx-analytics`, AUTO)
 
-- [ ] **B4.1** Create `src/stores/rates.ts`: upsert by (currency, date), exact-date lookup, and status `ok` or `missing`.
+- [x] **B4.1** Create `src/stores/rates.ts`: upsert by (currency, date), exact-date lookup, and status `ok` or `missing` (done, PR #33).
   - _Done when:_ tests cover create, edit, exact lookup, and missing.
-- [ ] **B4.2** Create `src/utils/fx.ts` with `toBase(amountMinor, currency, date, rates)`. Same currency returns the input unchanged. Otherwise: `baseMinor = roundHalfAwayFromZero(amountMinor × rate_micro / (10^exp × 10^6))`, computed with BigInt. No fallback. Missing rate throws `MissingRateError`.
+- [x] **B4.2** Create `src/utils/fx.ts` with `toBase(amountMinor, currency, date, rates)`. Same currency returns the input unchanged. Otherwise: `baseMinor = roundHalfAwayFromZero(amountMinor × rate_micro / (10^exp × 10^6))`, computed with BigInt. No fallback. Missing rate throws `MissingRateError` (done, PR #33).
   - _Done when:_ tests cover same currency, a hit, a miss, half-unit rounding both ways, and no fallback to a nearby date.
-- [ ] **B4.3** Create `src/utils/groupByDay.ts`. Stable order. Does not mutate its input.
+- [x] **B4.3** Create `src/utils/groupByDay.ts`. Stable order. Does not mutate its input (done, PR #33).
   - _Done when:_ a 1,000-record fixture gives the expected groups and the input is unchanged.
-- [ ] **B4.4** Create `src/utils/monthTotals.ts`, using `toBase` and excluding tombstones.
+- [x] **B4.4** Create `src/utils/monthTotals.ts`, using `toBase` and excluding tombstones (done, PR #33).
   - _Done when:_ hand-computed fixtures for XOF, EUR and USD match, and a missing rate throws.
-- [ ] **B4.5** Update `src/utils/math/analytics.ts`, `src/utils/math/scroogeAggregator.ts`, and `src/stores/analytics.ts` so all money uses minor units and `toBase`.
+- [x] **B4.5** Update `src/utils/math/analytics.ts`, `src/utils/math/scroogeAggregator.ts`, and `src/stores/analytics.ts` so all money uses minor units and `toBase` (done, PR #33).
   - _Done when:_ tests cover multi-currency totals, category aggregation, tombstone exclusion, and missing-rate propagation.
-- [ ] **B4.6** Create `src/views/RecentView.vue`: grouped by day, month filter, base-currency totals, and empty state.
+- [x] **B4.6** Create `src/views/RecentView.vue`: grouped by day, month filter, base-currency totals, and empty state (done, PR #33).
   - _Done when:_ component tests cover normal, empty, and filtered states.
-- [ ] **B4.7** On `MissingRateError`, show an "Add rate" prompt that opens rate entry.
+- [x] **B4.7** On `MissingRateError`, show an "Add rate" prompt that opens rate entry (done, PR #33).
   - _Done when:_ a component test shows the prompt and the entry flow.
-- [ ] **B4.8** Register the RecentView route in `src/router/index.ts`.
+- [x] **B4.8** Register the RecentView route in `src/router/index.ts` (done, PR #33).
   - _Done when:_ a router test resolves the route.
 
 _Phase VERIFY:_ type-check, `npx vitest run`, build.
 
 ### B5 — Batch logging (`feat/b5-batch-logging`, AUTO, HM H2)
 
-- [ ] **B5.1** Add batch helpers to `src/stores/drafts.ts`: multiple unsaved rows, local-date normalization, OCR prefill, and persistence across reload.
+- [x] **B5.1** Add batch helpers to `src/stores/drafts.ts`: multiple unsaved rows, local-date normalization, OCR prefill, and persistence across reload (done, PR #34).
   - _Done when:_ tests cover persistence, day boundaries under a fixed `TZ`, and OCR prefill without losing rows.
-- [ ] **B5.2** Create `src/components/batch/EntryRow.vue`: amount (`inputmode="decimal"`), currency, category chips, PlacePicker, note. Parse the amount string and call `toMinor` here, once.
+- [x] **B5.2** Create `src/components/batch/EntryRow.vue`: amount (`inputmode="decimal"`), currency, category chips, PlacePicker, note. Parse the amount string and call `toMinor` here, once (done, PR #34).
   - _Done when:_ component tests cover input, validation, and emitted v4-compatible data.
-- [ ] **B5.3** Add Add & Next to `src/components/ExpenseFormNew.vue`. Unsaved rows stay intact between additions.
+- [x] **B5.3** Add Add & Next to `src/components/ExpenseFormNew.vue`. Unsaved rows stay intact between additions (done, PR #34).
   - _Done when:_ a test adds three rows in one session and keeps all three.
-- [ ] **B5.4** Create `src/views/LogDayView.vue`: date defaults to today, multiple rows, one Save. Register the route.
+- [x] **B5.4** Create `src/views/LogDayView.vue`: date defaults to today, multiple rows, one Save. Register the route (done, PR #34).
   - _Done when:_ router and component tests pass.
-- [ ] **B5.5** Add `saveBatch(rows, date)` in one Dexie transaction.
+- [x] **B5.5** Add `saveBatch(rows, date)` in one Dexie transaction (done, PR #34).
   - _Done when:_ five rows save; an injected failure leaves zero rows.
-- [ ] **B5.6** In `saveBatch`, call `shouldCaptureGps` per row and store `location` only when it returns true.
+- [x] **B5.6** In `saveBatch`, call `shouldCaptureGps` per row and store `location` only when it returns true (done, PR #34).
   - _Done when:_ a test confirms only eligible rows carry coordinates.
-- [ ] **B5.7** Pending counter (BD9): number of expenses created since the last successful export. Export success resets it. Export failure does not.
+- [x] **B5.7** Pending counter (BD9): number of expenses created since the last successful export. Export success resets it. Export failure does not (done, PR #34).
   - _Done when:_ tests cover increment, reset, and failure preservation.
-- [ ] **B5.8** Add a Log Day link to navigation.
+- [x] **B5.8** Add a Log Day link to navigation (done, PR #34).
   - _Done when:_ build exits 0.
-- [ ] **B5.9** Editing in `src/components/ExpensesList.vue` and `src/components/ledger/ExpenseEditDrawer.vue` persists v4 fields. Delete creates a tombstone.
+- [x] **B5.9** Editing in `src/components/ExpensesList.vue` and `src/components/ledger/ExpenseEditDrawer.vue` persists v4 fields. Delete creates a tombstone (done, PR #34).
   - _Done when:_ store and component tests pass.
-- [ ] **B5.10** HM: write `docs/device-checks/H2.md` (see §9, item 3). It covers batch saving offline, reopening the app, the pending counter, OCR offline through F1, and the tap count.
+- [x] **B5.10** HM: write `docs/device-checks/H2.md` (see §9, item 3). It covers batch saving offline, reopening the app, the pending counter, OCR offline through F1, and the tap count (done, PR #34).
   - _Done when:_ the file is committed.
 
 _Phase VERIFY:_ type-check, `npx vitest run`, build. Human check: **H2**.
 
 ### B6 — Budgets (`feat/b6-budgets`, AUTO)
 
-- [ ] **B6.1** Characterize `src/stores/budgets.ts` and `src/components/dashboard/BudgetSummaryCard.vue`. Record current behavior in `docs/decisions-b.md`.
+- [x] **B6.1** Characterize `src/stores/budgets.ts` and `src/components/dashboard/BudgetSummaryCard.vue`. Record current behavior in `docs/decisions-b.md` (done, PR #35).
   - _Done when:_ the notes are recorded.
-- [ ] **B6.2** Create `src/utils/budgetStatus.ts` with `budgetStatus(budgetMinor, spentMinor)`: `ok` below 80%, `warn` from 80% to below 100%, `over` at 100% or more. A zero or negative budget returns `invalid`.
+- [x] **B6.2** Create `src/utils/budgetStatus.ts` with `budgetStatus(budgetMinor, spentMinor)`: `ok` below 80%, `warn` from 80% to below 100%, `over` at 100% or more. A zero or negative budget returns `invalid` (done, PR #35).
   - _Done when:_ tests cover 79%, 80%, 100%, 120%, zero, and negative.
-- [ ] **B6.3** `src/stores/budgets.ts` takes spent amounts from `monthTotals` in XOF, excluding tombstones.
+- [x] **B6.3** `src/stores/budgets.ts` takes spent amounts from `monthTotals` in XOF, excluding tombstones (done, PR #35).
   - _Done when:_ tests cover under, warn, over, a deleted expense, and a foreign-currency expense.
-- [ ] **B6.4** `BudgetSummaryCard.vue` uses `budgetStatus`.
+- [x] **B6.4** `BudgetSummaryCard.vue` uses `budgetStatus` (done, PR #35).
   - _Done when:_ component tests cover all statuses and an empty budget.
-- [ ] **B6.5** `src/views/BudgetView.vue` shows threshold status and progress.
+- [x] **B6.5** `src/views/BudgetView.vue` shows threshold status and progress (done, PR #35).
   - _Done when:_ component tests pass.
-- [ ] **B6.6** Add the alert keys to the English and French locale files.
+- [x] **B6.6** Add the alert keys to the English and French locale files (done, PR #35).
   - _Done when:_ a test confirms both locales have the same key set.
 
 _Phase VERIFY:_ type-check, `npx vitest run`, build.
 
 ### B7 — Deterministic suggestions (`feat/b7-suggestions`, AUTO)
 
-- [ ] **B7.1** Create `src/utils/suggestCategory.ts` with `suggestCategory(key, history)`. Returns the most frequent valid category for the key, or `null` when there is no match or the top two are tied.
+- [x] **B7.1** Create `src/utils/suggestCategory.ts` with `suggestCategory(key, history)`. Returns the most frequent valid category for the key, or `null` when there is no match or the top two are tied (done, PR #36).
   - _Done when:_ tests cover match, no match, tie, and an invalid historical category.
-- [ ] **B7.2** Update `src/composables/useAutoCategorization.ts` to build the history lookup, constrained to `CATEGORIES`.
+- [x] **B7.2** Update `src/composables/useAutoCategorization.ts` to build the history lookup, constrained to `CATEGORIES` (done, PR #36).
   - _Done when:_ tests cover ranking and invalid-label rejection.
-- [ ] **B7.3** Add `tests/eval/suggestions.spec.ts`. It evaluates on the legacy fixture only, with no network, and writes `docs/suggestions.md` with precision, sample size, and method.
+- [x] **B7.3** Add `tests/eval/suggestions.spec.ts`. It evaluates on the legacy fixture only, with no network, and writes `docs/suggestions.md` with precision, sample size, and method (done, PR #36).
   - _Done when:_ the file contains the figures from the run. The figure is not presented as a forecast.
-- [ ] **B7.4** Set `category_source`: accepting a suggestion → `rule`; accepting an OCR category → `ocr`; any manual change → `manual`.
+- [x] **B7.4** Set `category_source`: accepting a suggestion → `rule`; accepting an OCR category → `ocr`; any manual change → `manual` (done, PR #36).
   - _Done when:_ tests cover manual entry, accept, reject, and a later manual change.
-- [ ] **B7.5** Update `src/utils/ocrHeuristics.ts`: reject labels outside `CATEGORIES`, and never overwrite a user-selected category.
+- [x] **B7.5** Update `src/utils/ocrHeuristics.ts`: reject labels outside `CATEGORIES`, and never overwrite a user-selected category (done, PR #36).
   - _Done when:_ tests cover both.
-- [ ] **B7.6** Add a one-tap suggestion chip to `EntryRow.vue` and the expense edit UI. Applied only on tap.
+- [x] **B7.6** Add a one-tap suggestion chip to `EntryRow.vue` and the expense edit UI. Applied only on tap (done, PR #36).
   - _Done when:_ component tests cover accept, reject, and change.
 
 _Phase VERIFY:_ type-check, `npx vitest run`, build.
 
 ### B8 — Closure (`docs/b8-closure`, AUTO, HM H3)
 
-- [ ] **B8.1** Add `src/config/flags.ts` with `LEGACY_DASHBOARD` (default `true`). The flag controls visibility only. Routes stay registered.
+- [x] **B8.1** Add `src/config/flags.ts` with `LEGACY_DASHBOARD` (default `true`). The flag controls visibility only. Routes stay registered (done, PR #37).
   - _Done when:_ router tests pass with the flag on and off.
-- [ ] **B8.2** Gate legacy analytics in `src/views/DashboardView.vue` on the flag.
+- [x] **B8.2** Gate legacy analytics in `src/views/DashboardView.vue` on the flag (done, PR #37).
   - _Done when:_ tests cover both flag states.
-- [ ] **B8.3** Tombstone guard: insert live and deleted expenses and assert that expense lists, monthly totals, budgets, charts, category aggregations and recent views all exclude the deleted ones.
+- [x] **B8.3** Tombstone guard: insert live and deleted expenses and assert that expense lists, monthly totals, budgets, charts, category aggregations and recent views all exclude the deleted ones (done, PR #37).
   - _Done when:_ `npx vitest run tests/unit/tombstones.spec.ts` exits 0.
-- [ ] **B8.4** Confirm Path B scope: `find src -path "*sync*" -o -path "*outbox*"` prints nothing, and there is no Pi code.
+- [x] **B8.4** Confirm Path B scope: `find src -path "*sync*" -o -path "*outbox*"` prints nothing, and there is no Pi code (done, PR #37).
   - _Done when:_ the command prints nothing.
-- [ ] **B8.5** Run the five-command gate: `npm run type-check && npx vitest run && npm run build && npm run lint && npm run format:check`.
+- [x] **B8.5** Run the five-command gate: `npm run type-check && npx vitest run && npm run build && npm run lint && npm run format:check` (done, PR #37).
   - _Done when:_ all five exit 0.
-- [ ] **B8.6** HM: write `docs/device-checks/H3.md` (see §9, item 3). It covers GPS inside and outside the window, manual place cancel, a monthly total against a hand calculation, scrolling a 1,000-entry list, and accept, reject and change on a suggestion.
+- [x] **B8.6** HM: write `docs/device-checks/H3.md` (see §9, item 3). It covers GPS inside and outside the window, manual place cancel, a monthly total against a hand calculation, scrolling a 1,000-entry list, and accept, reject and change on a suggestion (done, PR #37).
   - _Done when:_ the file is committed.
-- [ ] **B8.7** Update §6 with the PR numbers for every Path B phase. Set §9 to "None".
+- [x] **B8.7** Update §6 with the PR numbers for every Path B phase. Set §9 to "None" (done, PR #37).
   - _Done when:_ every B task has a status and a PR.
 
 **Path B is complete when `main` passes B8.5 and H1, H2 and H3 are recorded as passed.**
@@ -331,15 +331,7 @@ See `PROTOCOL.md` v4.
 
 ## 9. Owner touchpoints (complete list)
 
-1. Merge PR-00 (this plan).
-2. Merge the Path A stack if it isn't merged. Complete the A4 HM check first.
-3. Run three device checks and record each result in its PR. Each takes under 15 minutes, and the file has the exact steps:
-   - **H1** (`docs/device-checks/H1.md`): migrate a v3 profile and confirm amounts; export; import into a clean profile; compare counts. Blocks merge of B2.
-   - **H2** (`docs/device-checks/H2.md`): airplane mode, batch of five, reopen, pending counter, OCR offline, tap count. Blocks merge of F1 and B5.
-   - **H3** (`docs/device-checks/H3.md`): GPS window, place cancel, FX total, scroll performance, suggestions. Blocks merge of B8.
-4. Merge the Path B stack in order, with merge commits. This can happen once at the end.
-
-Nothing else needs owner time. The agent never asks a question during a run.
+None
 
 ## 10. Decisions (locked)
 
