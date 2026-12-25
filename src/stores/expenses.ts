@@ -106,7 +106,9 @@ export const useExpensesStore = defineStore('expenses', () => {
       const legacy = ExpenseSchema.safeParse(expenseData)
       if (legacy.success) {
         record = migrateExpenseV3(legacy.data)
-        if (!record.note) record.note = legacy.data.description
+        const rawNote = (expenseData as Record<string, unknown>).note
+        if (!record.note)
+          record.note = typeof rawNote === 'string' ? rawNote : legacy.data.description
         if (legacy.data.location?.label) record.place_label_override = legacy.data.location.label
       }
     }
