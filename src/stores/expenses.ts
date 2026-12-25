@@ -2,8 +2,9 @@ import { computed, reactive } from 'vue'
 import { defineStore } from 'pinia'
 import { db } from '@/db/dexie'
 import { ExpenseSchema, type Expense } from '@/schemas/expense.schema'
-import type { ExpenseV4 } from '@/schemas/expense.v4.schema'
+import { ExpenseV4Schema, type ExpenseV4 } from '@/schemas/expense.v4.schema'
 import { fromMinor } from '@/utils/money'
+import { migrateExpenseV3 } from '@/db/migrations/v3ToV4'
 import type { ReceiptImageMetadata } from '@/schemas/receipt.schema'
 import { sanitizeExpense } from '@/utils/sanitizeExpense'
 import { ok, err, type Result } from '@/utils/result'
@@ -48,22 +49,42 @@ export const useExpensesStore = defineStore('expenses', () => {
     state.loading = true
     state.error = null
 
-    const validation = ExpenseSchema.safeParse(expenseData)
-    if (!validation.success) {
-      const error = createValidationError(
-        'Validation failed: ' + validation.error.issues[0].message,
-        validation.error.issues[0].path.join('.')
-      )
+    let record: ExpenseV4 | null = null
+    const v4 = ExpenseV4Schema.safeParse(expenseData)
+    if (v4.success) {
+      record = { ...v4.data, version: 1 }
+    } else {
+      const legacy = ExpenseSchema.safeParse(expenseData)
+      if (legacy.success) {
+        record = migrateExpenseV3(legacy.data)
+        if (!record.note) record.note = legacy.data.description
+        if (legacy.data.location?.label) record.place_label_override = legacy.data.location.label
+      }
+    }
+    if (!record) {
+      const error = createValidationError('Validation failed: invalid expense data', 'expense')
       state.error = error
       state.loading = false
       return err(error)
     }
-
-    const expense = validation.data
+    if (!record.items || record.items.length === 0) {
+      const amountMajor = fromMinor(record.amount_original, record.currency)
+      record.items = [
+        {
+          id: crypto.randomUUID(),
+          description: record.note ?? 'Expense',
+          category: record.category,
+          quantity: 1,
+          unitPrice: amountMajor,
+          total: amountMajor
+        }
+      ]
+    }
+    const view = toView(record)
     try {
-      await db.expenses.add(expense)
-      state.expenses.unshift(expense)
-      return ok(expense)
+      await db.expenses.add(record)
+      state.expenses.unshift(view)
+      return ok(view)
     } catch (e) {
       const error = createDatabaseError('Failed to save expense', 'write', e)
       state.error = error
