@@ -1,0 +1,2 @@
+B2 Gate E: type-check exit 0; vitest 39 files/174 tests exit 0; build exit 0
+B2.9 db.expenses.delete fallback remains for absent IDs; test doubles model hard delete.

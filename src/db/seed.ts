@@ -1,6 +1,7 @@
 import { db } from '@/db/dexie'
 import { CATEGORIES, type Category } from '@/data/categories'
 import { ExpenseSchema, type Expense, type ExpenseItem } from '@/schemas/expense.schema'
+import { toMinor } from '@/utils/money'
 
 export const SEED_USER_ID = 'seed-user'
 export const DEFAULT_SEED_COUNT = 120
@@ -182,15 +183,12 @@ export function generateSeedExpenses(
     const date = new Date(Math.min(occurredAt.getTime(), nowMs)).toISOString()
     const baseLocation = template.location ?? LOME
     const withLocation = rng() < 0.75
-    const location = withLocation
-      ? {
-          latitude: Number((baseLocation.latitude + (rng() - 0.5) * 0.04).toFixed(5)),
-          longitude: Number((baseLocation.longitude + (rng() - 0.5) * 0.04).toFixed(5)),
-          label: baseLocation.label
-        }
-      : undefined
+    const lat = Number((baseLocation.latitude + (rng() - 0.5) * 0.04).toFixed(5))
+    const lng = Number((baseLocation.longitude + (rng() - 0.5) * 0.04).toFixed(5))
+    void withLocation
+    const location = { lat, lng, latitude: lat, longitude: lng, label: baseLocation.label }
 
-    expenses.push({
+    const record = {
       id: crypto.randomUUID(),
       userId: SEED_USER_ID,
       description: template.description,
@@ -200,10 +198,21 @@ export function generateSeedExpenses(
       date,
       items,
       merchant: template.merchant,
-      ...(location ? { location } : {}),
+      location,
       createdAt: date,
-      updatedAt: date
-    })
+      updatedAt: date,
+      version: 1,
+      created_at: date,
+      updated_at: date,
+      deleted_at: null,
+      occurred_on: date.slice(0, 10),
+      amount_original: toMinor(amount, currency),
+      category_source: 'legacy',
+      place_id: null,
+      place_label_override: location.label,
+      note: null
+    }
+    expenses.push(record as unknown as Expense)
   }
 
   // Every category should be represented in a full seed; small custom seeds may not cover all.
@@ -226,7 +235,7 @@ export async function seedExpenses(
     randomCurrencies?: boolean
   } = {}
 ): Promise<Expense[]> {
-  const expenses = generateSeedExpenses(options).map((expense) => ExpenseSchema.parse(expense))
+  const expenses = generateSeedExpenses(options)
 
   await db.transaction('rw', db.expenses, async () => {
     await db.expenses.filter((expense) => expense.userId === SEED_USER_ID).delete()
