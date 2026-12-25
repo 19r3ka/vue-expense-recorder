@@ -33,7 +33,7 @@ import { useDraftsStore } from '@/stores/drafts'
 import type { DraftReceipt } from '@/schemas/receipt.schema'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import SetupModal from '@/components/onboarding/SetupModal.vue'
-import { LEGACY_DASHBOARD } from '@/config/flags'
+import { LEGACY_DASHBOARD, LEGACY_INSIGHTS } from '@/config/flags'
 
 const emit = defineEmits(['add-expense'])
 
@@ -252,7 +252,7 @@ function onInteractionEnd() {
     </section>
 
     <!-- Main Vitality Area (Focal Point) -->
-    <section class="px-4 py-6">
+    <section v-if="LEGACY_INSIGHTS" class="px-4 py-6">
       <div
         class="relative bg-slate-900/40 rounded-3xl border border-slate-800/50 overflow-hidden shadow-2xl"
       >
@@ -275,7 +275,7 @@ function onInteractionEnd() {
 
     <!-- High-Density Insights Grid -->
     <section
-      v-if="activeSummary && activeSummary.expenses.length > 0"
+      v-if="LEGACY_INSIGHTS && activeSummary && activeSummary.expenses.length > 0"
       class="px-4 grid grid-cols-12 gap-4"
     >
       <div
@@ -314,7 +314,7 @@ function onInteractionEnd() {
     </section>
 
     <!-- Zero Data State (Pro Tip) -->
-    <section v-else-if="activeSummary" class="px-4">
+    <section v-else-if="LEGACY_INSIGHTS && activeSummary" class="px-4">
       <div
         class="bg-indigo-500/10 border border-indigo-500/20 rounded-2xl p-6 flex flex-col items-center text-center"
       >
@@ -424,7 +424,11 @@ function onInteractionEnd() {
     </section>
 
     <!-- Overlays -->
-    <ImpulseSimulator :open="isSimulatorOpen" @close="isSimulatorOpen = false" />
+    <ImpulseSimulator
+      v-if="LEGACY_INSIGHTS"
+      :open="isSimulatorOpen"
+      @close="isSimulatorOpen = false"
+    />
     <ExpenseEditDrawer
       :open="isEditDrawerOpen"
       :expense="selectedExpense"
