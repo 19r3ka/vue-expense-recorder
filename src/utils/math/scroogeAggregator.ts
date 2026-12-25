@@ -180,10 +180,11 @@ export function calculateBurnStats(
 export function aggregateMonthlyVitality(
   expenses: Expense[],
   budgets: Budget[],
-  referenceDate: Date = new Date()
+  referenceDate: Date = new Date(),
+  rates: RateV4[] = []
 ): AnalyticsSummary {
-  const scrooge = calculateScroogeIndex(expenses, budgets, referenceDate)
-  const burn = calculateBurnStats(expenses, budgets, referenceDate)
+  const scrooge = calculateScroogeIndex(expenses, budgets, referenceDate, rates)
+  const burn = calculateBurnStats(expenses, budgets, referenceDate, rates)
   const totalSpend = expenses.reduce((sum, e) => sum + expenseBaseAmount(e, rates), 0)
 
   const globalBudget = budgets.find((b) => b.categoryId === null)
