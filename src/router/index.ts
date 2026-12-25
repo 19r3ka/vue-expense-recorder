@@ -27,6 +27,11 @@ const router = createRouter({
           path: 'settings',
           name: 'settings',
           component: () => import('@/views/SettingsView.vue')
+        },
+        {
+          path: 'recent',
+          name: 'recent',
+          component: () => import('@/views/RecentView.vue')
         }
       ]
     }
