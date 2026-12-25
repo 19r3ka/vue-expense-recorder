@@ -31,6 +31,8 @@ import { db } from '@/db/dexie'
 
 import { useOCR } from '@/composables/useOCR'
 import OCRStatusIndicator from '@/components/ui/OCRStatusIndicator.vue'
+import { toMinor } from '@/utils/money'
+import { normalizeLocalDate, type BatchRow } from '@/stores/drafts'
 
 const props = defineProps<{
   initialDraft?: DraftReceipt | null
@@ -377,6 +379,31 @@ function removeReceipt() {
   form.value.receiptImageId = undefined
 }
 
+function handleAddAndNext() {
+  if (!Number.isFinite(form.value.amount) || form.value.amount <= 0) {
+    toast.error('Invalid amount')
+    return
+  }
+  const row: BatchRow = {
+    amount_original: toMinor(form.value.amount, form.value.currency),
+    currency: form.value.currency,
+    category: form.value.category || 'Other',
+    occurred_on: normalizeLocalDate(new Date(form.value.date)),
+    note: form.value.description.trim() || null,
+    place_id: null,
+    place_label_override: form.value.location?.label ?? null,
+    location: form.value.location
+      ? { lat: form.value.location.latitude, lng: form.value.location.longitude }
+      : null
+  }
+  draftsStore.addBatchRow(row)
+  form.value.amount = 0
+  form.value.description = ''
+  form.value.items = []
+  form.value.category = ''
+  toast.success('Row added')
+}
+
 async function handleSubmit() {
   // First save receipt if present and NOT already in DB (from draft)
   if (receiptBlob.value && receiptMetadata.value && !props.initialDraft) {
@@ -596,6 +623,7 @@ async function handleSubmit() {
       />
     </div>
 
+    <Button type="button" class="w-full h-11" @click="handleAddAndNext">Add &amp; Next</Button>
     <Button type="submit" class="w-full h-12 text-lg font-semibold" :disabled="store.isLoading">
       <Loader2 v-if="store.isLoading" class="mr-2 h-4 w-4 animate-spin" />
       {{ t('expenseForm.save') }}

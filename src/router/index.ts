@@ -32,6 +32,11 @@ const router = createRouter({
           path: 'recent',
           name: 'recent',
           component: () => import('@/views/RecentView.vue')
+        },
+        {
+          path: 'log-day',
+          name: 'log-day',
+          component: () => import('@/views/LogDayView.vue')
         }
       ]
     }

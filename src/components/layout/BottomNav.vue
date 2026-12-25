@@ -95,6 +95,18 @@ const handleQuickScan = (data: { blob: Blob; metadata: ReceiptImageMetadata }) =
         </button>
       </router-link>
 
+      <router-link to="/log-day" custom v-slot="{ isExactActive, navigate }">
+        <button
+          @click="navigate"
+          :class="[
+            'group flex flex-1 flex-col items-center justify-center gap-1 transition-colors pt-1',
+            isExactActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+          ]"
+        >
+          <span class="text-[10px] font-bold">Log Day</span>
+        </button>
+      </router-link>
+
       <router-link to="/settings" custom v-slot="{ isExactActive, navigate }">
         <button
           @click="navigate"
