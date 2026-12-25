@@ -9,6 +9,8 @@ import { useLeafletMap } from '@/composables/map/useLeafletMap'
 import { useGeocoding } from '@/composables/map/useGeocoding'
 import { useGeolocation, useDebounceFn } from '@vueuse/core'
 import type { GeoLocation } from '@/types/location'
+import PlacePicker from '@/components/map/PlacePicker.vue'
+import type { PlaceSelection } from '@/utils/resolvePlaceSelection'
 import L from 'leaflet'
 
 // Fix Leaflet marker icon issue
@@ -25,6 +27,7 @@ const fixLeafletIcon = () => {
 const props = defineProps<{
   isOpen: boolean
   initialLocation?: GeoLocation | null
+  places?: Array<{ id: string; name: string; lat?: number | null; lng?: number | null }>
 }>()
 
 const emit = defineEmits(['close', 'confirm'])
@@ -141,6 +144,21 @@ function recenterOnUser() {
   setTimeout(() => mapRef.value?.leafletObject?.invalidateSize(), 50)
 }
 
+function handlePlacePick(selection: PlaceSelection) {
+  if ('place_label_override' in selection) {
+    selectedLabel.value = selection.place_label_override
+    searchQuery.value = selection.place_label_override
+  } else {
+    const place = props.places?.find((p) => p.id === selection.place_id)
+    if (place && typeof place.lat === 'number' && typeof place.lng === 'number') {
+      center.value = [place.lat, place.lng]
+      markerPosition.value = [place.lat, place.lng]
+      selectedLabel.value = place.name
+      searchQuery.value = place.name
+    }
+  }
+}
+
 function handleConfirm() {
   if (markerPosition.value) {
     emit('confirm', {
@@ -244,6 +262,9 @@ function handleConfirm() {
                     </button>
                   </div>
                 </div>
+              </div>
+              <div v-if="props.places?.length" class="pointer-events-auto mt-2">
+                <PlacePicker :places="props.places" @update:model-value="handlePlacePick" />
               </div>
             </div>
 

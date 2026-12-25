@@ -19,6 +19,8 @@ import {
 import { toast } from 'vue-sonner'
 import { Loader2, MapPin, Wand2, Map as MapIcon, X, RefreshCw } from 'lucide-vue-next'
 import LocationPickerModal from '@/components/map/LocationPickerModal.vue'
+import PlacePicker from '@/components/map/PlacePicker.vue'
+import type { PlaceSelection } from '@/utils/resolvePlaceSelection'
 import type { GeoLocation } from '@/types/location'
 import type { ExpenseItem } from '@/schemas/expense.schema'
 import LedgerEntry from '@/components/ledger/LedgerEntry.vue'
@@ -242,6 +244,15 @@ function handleGenerateDescription() {
   }
 }
 
+function handlePlaceSelection(selection: PlaceSelection) {
+  if ('place_label_override' in selection) {
+    form.value.location = { latitude: 0, longitude: 0, label: selection.place_label_override }
+  }
+}
+function handleLocationClose() {
+  isMapModalOpen.value = false
+}
+
 function handleLocationConfirm(location: GeoLocation) {
   form.value.location = location
 }
@@ -456,10 +467,11 @@ async function handleSubmit() {
       </div>
     </div>
 
+    <PlacePicker @update:model-value="handlePlaceSelection" />
     <LocationPickerModal
       :is-open="isMapModalOpen"
       :initial-location="form.location"
-      @close="isMapModalOpen = false"
+      @close="handleLocationClose"
       @confirm="handleLocationConfirm"
     />
 
