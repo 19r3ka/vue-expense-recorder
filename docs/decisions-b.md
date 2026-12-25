@@ -28,3 +28,8 @@
 ## F1.1 OCR worker call (current)
 
 - `src/composables/useOCR.ts:18-25`: derives same-origin local base from `import.meta.env.BASE_URL` + `tesseract/`; calls `createWorker('eng', undefined, { workerPath, corePath, langPath })`.
+
+## B6.1 Budgets characterization
+
+- `src/stores/budgets.ts`: stores Budget[] in memory; `fetchBudgets` reads `db.budgets.toArray`; `saveBudget` validates with BudgetSchema and puts/updates; `getBudgetFor` finds by categoryId (null = global). No spent/status calculation existed.
+- `BudgetSummaryCard.vue`: props remaining, cap, currency, healthScore; computes utilization `((cap - remaining)/cap)*100` inline; no status thresholds.
