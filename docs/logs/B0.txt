@@ -1,0 +1,4 @@
+Gate B on docs/b0-verify at main c34219e (2026-12-25)
+npm run type-check: exit 0
+npx vitest run: exit 0 (27 files, 144 tests)
+npm run build: exit 0 (PWA 58 precache entries)
