@@ -7,10 +7,76 @@ import type { ExpenseV4 } from '@/schemas/expense.v4.schema'
 import { toMinor } from '@/utils/money'
 import type { DraftReceipt, ReceiptImageMetadata } from '@/schemas/receipt.schema'
 
+export interface BatchRow {
+  amount_original: number
+  currency: string
+  category: string
+  occurred_on: string
+  note: string | null
+  place_id: string | null
+  place_label_override: string | null
+  location: { lat: number; lng: number } | null
+  occurred_at?: string
+  items?: ExpenseV4['items']
+}
+
+const BATCH_KEY = 'vue-expense-recorder:batch-rows'
+
+export function normalizeLocalDate(date: Date = new Date()): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+const memoryBatch = { raw: '' as string }
+
+export function loadBatchRows(): BatchRow[] {
+  try {
+    const raw =
+      typeof localStorage !== 'undefined' && localStorage
+        ? localStorage.getItem(BATCH_KEY)
+        : memoryBatch.raw
+    return raw ? (JSON.parse(raw) as BatchRow[]) : []
+  } catch {
+    return []
+  }
+}
+
+export function saveBatchRows(rows: BatchRow[]): void {
+  const raw = JSON.stringify(rows)
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage) localStorage.setItem(BATCH_KEY, raw)
+    else memoryBatch.raw = raw
+  } catch {
+    memoryBatch.raw = raw
+  }
+}
+
+export function prefillBatchRowFromOcr(
+  ocr: DraftReceipt['ocrData'],
+  fallbackDate = normalizeLocalDate()
+): BatchRow {
+  const currency = (ocr?.currency ?? 'XOF').toUpperCase()
+  const amount = ocr?.amount ?? 0
+  const rawDate = ocr?.datetime ?? ocr?.date ?? fallbackDate
+  return {
+    amount_original: toMinor(amount, currency),
+    currency,
+    category: 'Other',
+    occurred_on: rawDate.slice(0, 10),
+    note: ocr?.merchant ?? null,
+    place_id: null,
+    place_label_override: null,
+    location: null
+  }
+}
+
 interface DraftsState {
   loading: boolean
   error: AppError | null
   drafts: DraftReceipt[]
+  batchRows: BatchRow[]
 }
 
 export function draftToExpenseV4(
@@ -53,15 +119,63 @@ export function draftToExpenseV4(
   }
 }
 
+import { shouldCaptureGps } from '@/utils/gpsWindow'
+
+export async function saveBatch(
+  rows: BatchRow[],
+  date: string,
+  nowIso: string = new Date().toISOString()
+): Promise<ExpenseV4[]> {
+  const records: ExpenseV4[] = rows.map((row) => {
+    const occurredAt = row.occurred_at ?? `${date}T00:00:00.000Z`
+    const eligible = shouldCaptureGps(occurredAt, nowIso)
+    return {
+      id: crypto.randomUUID(),
+      version: 1,
+      created_at: nowIso,
+      updated_at: nowIso,
+      deleted_at: null,
+      occurred_on: date,
+      amount_original: row.amount_original,
+      currency: row.currency,
+      category: row.category as ExpenseV4['category'],
+      category_source: 'manual',
+      place_id: row.place_id,
+      place_label_override: row.place_label_override,
+      location: eligible ? row.location : null,
+      note: row.note,
+      ...(row.items ? { items: row.items } : {})
+    }
+  })
+  await db.transaction('rw', db.expenses, async () => {
+    for (const record of records) await db.expenses.add(record as never)
+  })
+  return records
+}
+
 export const useDraftsStore = defineStore('drafts', () => {
   const state = reactive<DraftsState>({
     loading: false,
     error: null,
-    drafts: []
+    drafts: [],
+    batchRows: loadBatchRows()
   })
 
   const drafts = computed(() => state.drafts)
+  const batchRows = computed(() => state.batchRows)
   const isLoading = computed(() => state.loading)
+
+  function addBatchRow(row: BatchRow) {
+    state.batchRows = [...state.batchRows, row]
+    saveBatchRows(state.batchRows)
+  }
+  function addOcrBatchRow(ocr: DraftReceipt['ocrData'], fallbackDate?: string) {
+    addBatchRow(prefillBatchRowFromOcr(ocr, fallbackDate))
+  }
+  function clearBatchRows() {
+    state.batchRows = []
+    saveBatchRows([])
+  }
 
   async function fetchDrafts() {
     state.loading = true
@@ -155,6 +269,10 @@ export const useDraftsStore = defineStore('drafts', () => {
 
   return {
     drafts,
+    batchRows,
+    addBatchRow,
+    addOcrBatchRow,
+    clearBatchRows,
     isLoading,
     fetchDrafts,
     saveDraft,
