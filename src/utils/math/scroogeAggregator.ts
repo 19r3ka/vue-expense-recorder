@@ -13,7 +13,9 @@ export function expenseBaseAmount(
     currency?: unknown
     occurred_on?: unknown
     amount?: unknown
+    deleted_at?: unknown
   }
+  if (raw.deleted_at) return 0
   if (typeof raw.amount_original === 'number' && typeof raw.currency === 'string') {
     if (raw.currency === 'XOF') return raw.amount_original
     const date = typeof raw.occurred_on === 'string' ? raw.occurred_on : '1970-01-01'
