@@ -11,7 +11,8 @@ const state = vi.hoisted(() => ({
 vi.mock('@/db/dexie', () => {
   const tables = ['expenses', 'places', 'rates'] as const
   const db: Record<string, unknown> = {
-    transaction: vi.fn(async (_m: string, _a: unknown, _b: unknown, cb: () => Promise<void>) => {
+    transaction: vi.fn(async (...args: unknown[]) => {
+      const cb = args[args.length - 1] as () => Promise<void>
       const snap = {
         expenses: [...state.expenses],
         places: [...state.places],
