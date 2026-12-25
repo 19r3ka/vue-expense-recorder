@@ -2,13 +2,55 @@ import { computed, reactive } from 'vue'
 import { defineStore } from 'pinia'
 import { db } from '@/db/dexie'
 import { ok, err, type Result } from '@/utils/result'
-import { createDatabaseError, type AppError } from '@/errors/AppErrors'
+import { createDatabaseError, createValidationError, type AppError } from '@/errors/AppErrors'
+import type { ExpenseV4 } from '@/schemas/expense.v4.schema'
+import { toMinor } from '@/utils/money'
 import type { DraftReceipt, ReceiptImageMetadata } from '@/schemas/receipt.schema'
 
 interface DraftsState {
   loading: boolean
   error: AppError | null
   drafts: DraftReceipt[]
+}
+
+export function draftToExpenseV4(
+  draft: DraftReceipt,
+  id: string = crypto.randomUUID(),
+  nowIso: string = new Date().toISOString()
+): ExpenseV4 {
+  const ocr = draft.ocrData
+  const currency = (ocr?.currency ?? 'XOF').toUpperCase()
+  const amount = ocr?.amount ?? 0
+  const rawDate = ocr?.date ?? ocr?.datetime ?? nowIso
+  const occurred_on = rawDate.slice(0, 10)
+  const lineItems = ocr?.items ?? ocr?.lineItems ?? []
+  const items = lineItems.length
+    ? lineItems.map((item) => ({
+        id: crypto.randomUUID(),
+        description: item.description,
+        category: 'Other' as const,
+        quantity: item.quantity ?? 1,
+        unitPrice: item.unitPrice ?? item.totalPrice,
+        total: item.totalPrice
+      }))
+    : undefined
+  return {
+    id,
+    version: 1,
+    created_at: nowIso,
+    updated_at: nowIso,
+    deleted_at: null,
+    occurred_on,
+    amount_original: toMinor(amount, currency),
+    currency,
+    category: 'Other',
+    category_source: 'ocr',
+    place_id: null,
+    place_label_override: null,
+    location: null,
+    note: ocr?.merchant ?? null,
+    ...(items ? { items } : {})
+  }
 }
 
 export const useDraftsStore = defineStore('drafts', () => {
@@ -97,12 +139,27 @@ export const useDraftsStore = defineStore('drafts', () => {
     }
   }
 
+  async function confirmDraft(draftId: string): Promise<Result<ExpenseV4, AppError>> {
+    const draft = state.drafts.find((d) => d.id === draftId)
+    if (!draft) return err(createValidationError('Draft not found', 'id'))
+    const record = draftToExpenseV4(draft)
+    try {
+      await db.expenses.add(record as never)
+      await db.drafts.delete(draftId)
+      state.drafts = state.drafts.filter((d) => d.id !== draftId)
+      return ok(record)
+    } catch (e) {
+      return err(createDatabaseError('Failed to confirm draft', 'write', e))
+    }
+  }
+
   return {
     drafts,
     isLoading,
     fetchDrafts,
     saveDraft,
     updateDraftStatus,
-    deleteDraft
+    deleteDraft,
+    confirmDraft
   }
 })
