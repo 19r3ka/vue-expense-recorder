@@ -192,6 +192,8 @@ See `PROTOCOL.md` v5.
 8. C7.4: run the restore drill (blocking for closure).
 9. Merge the Path C stack in order.
 
+- Current blocker (C0.3): awaiting owner Pixel 9 Chrome connectivity result from `docs/device-checks/C0.md`.
+
 Nothing else needs owner time.
 
 ## 10. Decisions
