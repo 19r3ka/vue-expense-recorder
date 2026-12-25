@@ -1,41 +1,32 @@
-# PROTOCOL.md — brownfield execution protocol (v4)
+# PROTOCOL.md — execution rules and gates (v5)
 
-**Scope:** `vue-expense-recorder`. The plan is in `MAP.md`. This file defines how work is done.
+**Scope:** `vue-expense-recorder`. The plan is in `MAP.md`. This file defines how the agent works, and when it must stop.
 
-**What changed from v3.1:** Path B is the scheduled work. Human checks are three device checklists, written by the agent, that never block the agent. Every decision has a locked value, so no run waits for an answer. Evidence goes into the repo, so the owner reads files rather than running commands.
+**What changed from v4:** Path C adds three kinds of gate. HM gates let the agent continue while the owner checks something later. BLOCK gates stop the agent until a named approval or device result exists. Guards are automated checks that prevent the highest-risk mistakes in sync: duplicate writes, extra Dexie upgrades, plaintext secrets, and resurrected deletes.
 
 ## 0. Principles
 
-1. **Automate everything deterministic.** Formatting, lint, types, tests, build, and guards run as tools, never as AI judgment.
-2. **Locked decisions only.** Use the values in MAP §10. Record any assumption in `docs/decisions-b.md`. Do not ask the owner a question during a run.
-3. **One phase, one branch, one PR.** Each task is one commit with its ID at the start of the message. Agents never merge and never edit `.github/`.
-4. **Bounded slices.** Touch only `ALLOWED_FILES` for the phase.
-5. **Only scheduled work.** Start only phases in MAP §6, in order.
-6. **Minimal owner contact.** The owner acts only as MAP §9 lists.
+1. Automate everything deterministic. Formatting, lint, types, tests, build, and guards are tools, not judgment.
+2. Locked values first. Use MAP §10. Record any assumption in `docs/decisions-c.md`.
+3. One phase, one branch, one PR, stacked. One task, one commit, with its ID at the start of the message.
+4. Touch only `ALLOWED_FILES` for the phase.
+5. Start only the phases in MAP §6, in order.
+6. The owner acts only as MAP §9 lists.
+7. The phone works without the Pi. No change may break local entry.
 
 ## 1. Pinned tooling
 
-Versions are authoritative in `package.json` and `package-lock.json`. Path B adds no dependencies.
-
-| Tool                                             | Version (per `package.json`) | Role                                                  |
-| ------------------------------------------------ | ---------------------------- | ----------------------------------------------------- |
-| Node                                             | 24.x (local)                 | runtime                                               |
-| Vue 3, Vite, TypeScript                          | per `package.json`           | framework, bundler, language                          |
-| `vue-tsc`                                        | per `package.json`           | type-check                                            |
-| ESLint 9 (flat), `eslint-plugin-vue`, Prettier 3 | per `package.json`           | lint and format                                       |
-| Dexie                                            | `^4.2.1`                     | IndexedDB; Path B changes the schema, not the library |
-| vite-plugin-pwa                                  | `^2.0.0`                     | PWA                                                   |
-| Vitest                                           | per `package.json`           | tests; always `npx vitest run`                        |
-
-**Test command rule.** `npm run test:unit` runs `vitest` in watch mode in a terminal. Agents always use `npx vitest run`.
-
-**Node note.** Node 24 is local. CI uses Node 20. Not changed in Path B.
+- Versions are authoritative in `package.json` and `package-lock.json`.
+- Tool upgrades happen only in C1, and only to stable versions verified from the registry.
+- Test command: `npx vitest run`. Never `npm run test:unit`, which is watch mode.
+- Pi: Node 24, `node:sqlite` (MAP §7). `rclone` from the system package manager.
+- No new project dependency without a line in `docs/decisions-c.md` that names the reason.
 
 ## 2. Gates
 
-**Gate A: pre-commit (husky, lint-staged).** ESLint and Prettier on staged files.
+**Gate A: pre-commit.** ESLint and Prettier on staged files.
 
-**Gate B: baseline, once per phase, before its first task.**
+**Gate B: baseline.** Once per phase, on the starting branch:
 
 ```
 npm run type-check
@@ -43,31 +34,31 @@ npx vitest run
 npm run build
 ```
 
-All three must exit 0 on the phase's starting branch. If one fails, stop (§5.5).
+Each must exit 0. If one fails, stop (§5.5).
 
-**Gate E: phase VERIFY.** The VERIFY line in MAP §6, run once at the end of each phase.
+**Gate E: phase VERIFY.** The VERIFY line for the phase in MAP §6, run once at the end of the phase.
 
-**Gate G: guards.** These run in the phases that name them:
+**Guards.** Automated, run in the phases that name them:
 
-- **Schema guard.** Only B2 changes the Dexie version. Check: `git diff <base> -- src/db/dexie.ts | grep "version("` shows changes only in B2.
-- **Money guard.** B2.11 (`money-invariant.spec.ts`) must pass.
-- **Tombstone guard.** B8.3 (`tombstones.spec.ts`) must pass.
-- **Scope guard.** B8.4 `find src -path "*sync*" -o -path "*outbox*"` prints nothing.
+- **G1 Schema guard.** Dexie version changes only in C3. Check: `git diff <base> -- src/db/dexie.ts | grep "version("` shows the v5 addition only in C3.
+- **G2 Event guard.** Every expense, place, and rate writer emits exactly one event. Tests in C3.5 must pass.
+- **G3 Secret guard.** `gitleaks detect --no-git --source .` (local, C8.4) finds nothing. `grep -rn "BEGIN .*PRIVATE\|api[_-]key\|password" src sync-service` returns nothing in committed code.
+- **G4 Network guard.** The built bundle contains no `http://` URL to the Pi or a provider. Check: `grep -rn "http://" dist` returns nothing.
 
-**Gate H: human at merge.** The agent writes `docs/device-checks/<ID>.md` with numbered steps and an expected result for each step. The PR is marked `HM: <ID>`. The agent continues to the next phase without waiting. The owner runs the checklist and records the result in the PR before merging.
+**Gate BLOCK.** The agent writes what it needs, then stops. It resumes only when the named approval or result is in the repo or the PR. The approval appears as a file, a PR comment, or a line in `docs/decisions-c.md`.
+
+**Gate HM.** The agent writes `docs/device-checks/<ID>.md` with numbered steps and an expected result for each. The PR is marked `HM: <ID>`. The agent continues. The owner records the result before merging.
 
 ## 3. Phase contract
 
-Every phase PR body states:
+Each PR body states:
 
-- `PHASE`: the MAP ID, for example `B4`.
-- `TASKS`: each task ID with its checkbox ticked and the evidence (command and exit code, or file path).
-- `ALLOWED_FILES`: explicit paths. Nothing else changes.
-- `INVARIANTS`: Dexie version changes only in B2; `schema_version` stays 4; no `src/sync/`, outbox, or Pi code; no new dependencies; existing test assertions unchanged.
-- `VERIFY`: the Gate E results with exit codes.
-- `GATE`: AUTO, or `HM: <ID>` with the path to its checklist.
-
-Commit messages: `B4.2: add toBase with half-away-from-zero rounding`. The body states the Done-when check and its result.
+- `PHASE` and its MAP ID.
+- `TASKS` with checkboxes and evidence (command and exit code, or file path).
+- `ALLOWED_FILES`.
+- `INVARIANTS`: Dexie v5 only in C3; no `.github/` change; no credentials in repo or bundle; no public listener; no unacknowledged event deleted.
+- `VERIFY`: Gate E and guard results with exit codes.
+- `GATE`: AUTO, HM with the checklist path, or BLOCK with the approval needed.
 
 ## 4. Characterization rule
 
@@ -77,94 +68,93 @@ Before changing behavior, add tests that pin current behavior. Never edit an exi
 
 ### 5.1 Start of phase
 
-1. Read MAP §2, §6 (the phase), §9, §10.
-2. Check the phase's prerequisites. B0.1 checks that Path A is closed. Every other phase checks that the previous phase branch exists and passes Gate B.
-3. Create the branch from the previous phase branch (or from `main` for PR-00 and B0): `git switch <previous> && git switch -c <prefix>/<name>`. Allowed prefixes: `feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`. Never `cleanup/`. Never work on `main`.
+1. Read MAP §2, §6 (the phase), §9, §10, and this file.
+2. Check the prerequisite. A BLOCK gate that lacks its approval means the phase does not start.
+3. Create the branch from the previous phase branch, or from `main` for PR-00 and C0. Use only `feat/`, `fix/`, `docs/`, `chore/`, `refactor/`, `test/`.
 4. Run Gate B once.
-5. Write `docs/evidence/<phase>.md` as the phase log. Append to it as each task completes.
+5. Open `docs/evidence/<phase>.md`. Append to it as each task completes.
 
 ### 5.2 Per task
 
-1. Implement within `ALLOWED_FILES`.
-2. Run the task's targeted check (§8). Not the full suite.
-3. Append the result to `docs/evidence/<phase>.md`.
+1. Implement inside `ALLOWED_FILES`.
+2. Run the task's targeted check (§8).
+3. Append the result to the evidence file.
 4. Commit with the task ID.
 
 ### 5.3 End of phase
 
-1. Run Gate E.
-2. If the phase is HM, write its checklist (§2, Gate H).
-3. Push. Open the PR with the §3 body. Mark `HM: <ID>` if applicable.
-4. Start the next phase immediately, from this branch. Do not wait for a merge or a device result.
+1. Run Gate E and any guards named for the phase.
+2. Write any HM checklist.
+3. Push. Open the PR with the §3 body.
+4. Continue with the next phase unless it is blocked (§5.4).
 
-### 5.4 Human checks that fail
+### 5.4 Blocked phase
 
-The owner records a failure in the PR. The agent fixes it on that branch as a new commit, reruns Gate E, and pushes. It does not rewrite history. Later phases are rebased only if the owner asks for it.
+If a BLOCK gate has no approval yet, the agent does everything that doesn't depend on it, opens the PR, writes the blocker to MAP §9, and stops. Work that is independent of the block can continue on other branches. For Path C, the sync code (C3 onward) waits for C2.3. C1 and the C2 drafts do not.
 
 ### 5.5 Stop conditions
 
-The agent stops and writes its report only for these:
+The agent stops and reports only for these:
 
-1. Prerequisite not met (B0.1: Path A not closed; Gate B fails).
-2. A file outside `ALLOWED_FILES` must change. Write one line to MAP §9 and stop.
-3. A destructive git step is needed (`reset --hard`, force push, branch delete, rewriting a pushed branch). Show `git status` and wait for "go".
-4. Gate E fails twice on the same change. Revert that file, split the task, retry once. If it fails again, stop.
-5. A required file is missing from the repo (for example, a Tesseract file in F1.2).
+1. A prerequisite is missing (for example, 4b or 4c not recorded, or Path B H1–H3 unconfirmed).
+2. C0.3 fails on both topologies (F13 and the Pages route).
+3. A file outside `ALLOWED_FILES` must change. Write one line to MAP §9 and stop.
+4. A destructive git step is needed. Show `git status` and wait for "go".
+5. Gate E or a guard fails twice on the same change. Revert that file, split the task, retry once, then stop.
+6. A required file is missing from the repo.
+7. A guard fails that suggests data loss or a leaked credential. Stop immediately, even on the first failure.
 
-Any other ambiguity uses the default in MAP §10 and is recorded in `docs/decisions-b.md`.
+Any other ambiguity uses the MAP §10 default and is recorded in `docs/decisions-c.md`.
 
 ### 5.6 Stacking and merges
 
-- Branch order: PR-00 → `docs/b0-verify` → `fix/ocr-local-assets` → `feat/b1-pure-data` → `feat/b2-runtime-schema-backup` → `feat/b3-places` → `feat/b4-fx-analytics` → `feat/b5-batch-logging` → `feat/b6-budgets` → `feat/b7-suggestions` → `docs/b8-closure`.
-- The owner merges in this order with merge commits. Merges may be batched.
-- An HM PR is merged only after its checklist result is recorded. A later PR never merges before an earlier one.
+- Order: PR-00 → `docs/c0-spike` → `chore/c1-toolchain` → `docs/c2-protocol` → `feat/c3-phone-events` → `feat/c4-pi-ingest` → `feat/c5-sync-client` → `feat/c6-geocoding-proxy` → `feat/c7-backups` → `chore/c8-prod-pwa` → `docs/c9-closure`.
+- The owner merges in this order, with merge commits. Merges may be batched.
+- A HM PR merges only after its result is recorded. A BLOCK PR merges only after its approval is recorded.
 
-## 6. Tool change rule
+## 6. Failure handling
 
-Path B makes no tool changes. Any proposed tool change goes to MAP §10 as a deferred item and is not started.
-
-## 7. Failure handling
-
-- A targeted check fails twice on the same change: revert the file (`git checkout -- <file>`), split the task, and retry once.
-- A test fails that the task did not touch: stop (§5.5, item 1 or 4). Do not change unrelated tests.
+- A check fails twice on the same change: revert that file, split the task, retry once.
+- A test the task didn't touch fails: stop. Don't change unrelated tests.
+- An unacknowledged event would be deleted by any change: stop immediately (G2 or §5.5 item 7).
+- A device check fails: fix on the same branch as a new commit. Don't rewrite history.
 - A destructive git step: show `git status` and the remote state, then wait.
-- An idea outside MAP §6: add it to MAP §6 "Deferred" and do not start it.
+- An idea outside MAP §6: add it to MAP §6 "Deferred". Don't start it.
 
-## 8. Targeted checks
+## 7. Targeted checks
 
-Use the smallest check that proves the task's Done-when.
+| Change            | Check                                                          |
+| ----------------- | -------------------------------------------------------------- |
+| Dexie migration   | `npx vitest run tests/unit/db/v5.spec.ts` against a v4 fixture |
+| Event writer      | `npx vitest run <writer spec>` asserts exactly one event       |
+| Outbox            | `npx vitest run tests/unit/sync/outbox.spec.ts`                |
+| Conflict resolver | `npx vitest run tests/unit/sync/conflicts.spec.ts`             |
+| Pi ingestion      | `npx vitest run sync-service`                                  |
+| Geocoding proxy   | `npx vitest run tests/unit/composables/useGeocoding.spec.ts`   |
+| Snapshot          | `sqlite3 <snapshot> "PRAGMA integrity_check"` prints `ok`      |
+| Restore           | counts compared with the snapshot (C7.4 record)                |
+| Bundle            | G4 grep                                                        |
+| Secrets           | G3 gitleaks and grep                                           |
+| Device checklist  | file exists with numbered steps                                |
 
-| Change           | Targeted check                                                                                            |
-| ---------------- | --------------------------------------------------------------------------------------------------------- |
-| Money utility    | `npx vitest run tests/unit/utils/money.spec.ts`                                                           |
-| Schema           | `npx vitest run <schema spec>`                                                                            |
-| Migration        | `npx vitest run tests/unit/db/v3ToV4.spec.ts` and fixtures unchanged (`git diff -- tests/fixtures` empty) |
-| Dexie            | `grep -n "version(" src/db/dexie.ts`                                                                      |
-| Store            | `npx vitest run <store spec>`                                                                             |
-| Component        | `npx vitest run <component spec>`                                                                         |
-| FX and analytics | `npx vitest run tests/unit/utils/fx.spec.ts` plus the analytics spec                                      |
-| Deletion         | `grep -rn "db.expenses" src`, each hit filtered or justified                                              |
-| Build output     | `npm run build` and `ls dist`                                                                             |
-| Device checklist | file exists at `docs/device-checks/<ID>.md` with numbered steps                                           |
-| Docs             | fact compared with source                                                                                 |
+## 8. Owner touchpoints
 
-## 9. Owner touchpoints
+See MAP §9. The owner runs commands the agent writes, reads the PR bodies and `docs/evidence/`, and records results in the PR. The owner doesn't answer questions during a run.
 
-See MAP §9. The owner does not answer questions during a run. The owner reads `docs/evidence/` and the PR body instead of running commands.
+## 9. Agent report
 
-## 10. Agent report
-
-Final message, 25 lines or fewer, in this order:
+Final message, 25 lines or fewer:
 
 ```
 STATUS: DONE | STOPPED | BLOCKED — <phase>
 WHAT CHANGED: up to 3 bullets, each under 15 words
-CHECKS: command | exit code | result
-DEVICE CHECKS: H1/H2/H3 status: written | blocked
-MERGE ORDER: branch names with PR numbers
+CHECKS: command | exit | result
+GUARDS: G1 | G2 | G3 | G4 | result
+BLOCKS: gate name and what it waits for, or "None"
+DEVICE CHECKS: ID | status (written | awaiting owner | passed | failed)
 NEEDS YOU: exact action and reason, or "None"
 DEVIATIONS: where the plan contradicted the repo, or "None"
 NEXT: next task ID and whether it is starting
 ```
 
-Raw logs go to `docs/logs/<phase>.txt`. Link them; do not paste them.
+Raw logs go to `docs/logs/<phase>.txt`. Link them. Don't paste them.

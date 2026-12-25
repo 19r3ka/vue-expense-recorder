@@ -1,355 +1,210 @@
 # MAP.md — vue-expense-recorder
 
-**Status:** v4. Path A is closed (stack PRs #18–#25; A7 closure is verified by B0.1). Path B is the only scheduled work. Paths C and P8 are not scheduled. The owner merges. Execution rules are in `PROTOCOL.md` v4.
+**Status:** v5. Path A and Path B are closed on `main`. Pages is live (PRs #38–#41). Path C is the only scheduled work. The owner merges. Execution rules are in `PROTOCOL.md` v5.
 
 ## 1. Goal
 
-A phone-first expense logger that works offline, records place and currency, syncs to a Pi over Tailscale, and backs up encrypted to Google Drive. Path B delivers the offline-first local product. Sync and backup are Path C.
+A phone-first expense logger that works offline. The phone's IndexedDB is the source of truth. A Pi is a replica reached over Tailscale. Encrypted backups go to Google Drive. Geocoding goes through the Pi. The app is served from GitHub Pages.
 
 ## 2. Locked decisions
 
-1. The phone (PWA + IndexedDB) is the primary store and the only entry point. The laptop view is out of v1.
-2. Entry is end-of-day batch logging. Each row: amount, currency (last used), category, place, optional note.
-3. GPS is captured only if the entry is made within 5 minutes of the purchase. Otherwise no coordinates are stored.
-4. Places are shared named records. Entries reference a place or carry a free-text label, never both.
-5. Store `amount_original` (integer minor units) and `currency`. Convert at compute time through the rate table.
-6. Categories: one fixed list in `src/data/categories.ts`. Suggestions return only labels from that list. The user approves each one.
-7. Sync (Path C): append-only events. The phone pushes; the Pi is the replica. Conflicts: phone wins; the losing version goes to a conflicts table.
-8. Backups (Path C): nightly Pi dump, `rclone crypt` to Google Drive.
-9. Firebase and VueFire are removed. No hosted backend.
-10. Lint and format: ESLint 9 flat config and Prettier. Biome is rejected.
-11. One plan (this file), one accountable owner who merges. Agents execute scheduled tasks and do not coordinate with each other.
-12. **Schema changes happen only in B2** (Dexie v4), after the B1 pure contract is merged. No other phase touches the Dexie version.
-13. **Default for anything ambiguous is no change.** Unanswered questions use the value in §10.
-14. **Money is integer minor units in storage.** Floats are parsed from user input once, at the input boundary, and converted with `toMinor`. Stored and aggregated values are integers.
-15. **Rate convention:** `rate_micro` is the number of XOF minor units for one major unit of the foreign currency, times 10^6, as an integer.
-16. **Deletion is a tombstone** (`deleted_at`). Every read path filters tombstones; B8.3 guards this.
-17. **Categorization is deterministic and history-based.** No model-based suggestions. A tie returns no suggestion.
-18. **A missing rate throws `MissingRateError`.** No nearest-date or today's-rate fallback.
-19. **Export and import are atomic across expenses, places and rates.**
-20. **Owner touchpoints are fixed** to the list in §9.
+1. The phone (IndexedDB) is the source of truth. The Pi is a replica. The phone works without the Pi.
+2. Transport: HTTPS through `tailscale serve` on the Pi's MagicDNS name (default, §10 P1).
+3. Pi runtime: Node 24 (default, §10 P2).
+4. Sync uses append-only events, a persistent outbox, idempotency keys, and retries.
+5. Conflicts: phone wins. The losing snapshot goes to a conflicts archive. Nothing is discarded silently.
+6. Deletes are tombstone events. A tombstone is never resurrected by a stale event.
+7. **Exactly one Dexie upgrade in Path C: v4 → v5, in C3.** It includes the outbox, conflicts, device metadata, and the settings move from `localStorage` (C3.3). No other phase changes the Dexie version.
+8. Backups: nightly SQLite snapshot, encrypted with `rclone crypt`, uploaded to Google Drive. The encryption password stays offline, outside the repo and the Pi (§10 P3).
+9. No public Pi API. No plain HTTP. No direct phone-to-Drive backup.
+10. No credentials in the PWA bundle or the repo.
+11. No `.github/` changes without owner approval.
+12. Sync and geocoding outages never block local entry.
+13. Fallback topology: if GitHub Pages cannot reach the Pi from Pixel 9 Chrome, serve the PWA from the Pi over the tailnet. If both routes fail, the phase stops (§5.5).
+14. Default for anything ambiguous is no change. Locked values are in §10.
 
 ## 3. Assumptions
 
-- Base currency is XOF.
-- The Pi stores data in SQLite (Path C).
-- Spec-kit folders `specs/001`–`010` stay as history.
-- Settings (`localStorage`) keep their current persistence in Path B. Moving them to Dexie is Path C.
-- Budgets are measured in base currency.
-- Migrated legacy rows get `category_source: 'legacy'`.
-- The old dashboard is kept, behind a visibility flag, not removed.
+- Path A and Path B are closed and merged.
+- Phase 4b (install and reopen) and 4c (offline) are recorded as passed before C0 starts.
+- Pixel 9 with current Chrome is the primary test device.
+- The second device for C9.2 is supplied by the owner.
+- The Pi runs the current dev service, which stays untouched. Path C adds a separate sync service.
+- Settings and expense history stay local. Only events and backups leave the phone.
 
 ## 4. Current state
 
-- **Path A:** stack PRs #18 (A0), #19 (baseline fix), #20 (A1), #21 (A2), #22 (A3), #23 (A4, HUMAN OCR check pending), #24 (A5), #25 (A6). A7 closure is pending at the time of writing. B0.1 verifies that A7 is merged.
-- **Dexie:** v1–v3 in code. No v4 yet.
-- **Money:** `amount` is a float. No places or rates store exists.
-- **OCR:** `useOCR.ts` calls `createWorker('eng')` with no path options, so tesseract.js uses its CDN defaults. This is fixed in F1 before batch logging (B5) relies on OCR.
-- **Baseline at A0:** type-check exit 2 (one template error, fixed in #19); vitest 27 files / 144 tests pass; lint 7 problems; format:check exit 2. A2 and A7 record the current values.
+- Pages live at `https://19r3ka.github.io/vue-expense-recorder/`, via `pages.yml` on `main` (PR #40, first run green).
+- The tag-triggered `deploy` workflow was removed (PR #41). Only `pages.yml` deploys.
+- 66 test files, 217 tests passing on `main` (after PR #38).
+- Dexie v4 in production code. No outbox, no device ID, no sync.
+- Path B human checks H1, H2, H3: **to confirm** before C0 starts (see §9).
+- Phase 4b result: **pending** before C0 starts.
 
-## 5. Data model (v4, canonical)
+## 5. Data model
+
+Drafts. The authoritative versions are in `docs/sync-protocol.md` after C2.3 is approved.
 
 ```ts
-type Expense = {
-  id: string // UUID, generated on device
-  version: number // starts at 1; +1 on each edit
+// Event envelope (draft; finalized in C2)
+type SyncEvent = {
+  event_id: string // UUID v4; idempotency key
+  device_id: string // stable per install
+  entity_type: 'expense' | 'place' | 'rate'
+  entity_id: string
+  entity_version: number // the entity's version at this event
+  op: 'upsert' | 'tombstone'
+  payload: object | null // full entity snapshot; null for tombstone
+  schema_version: 5
   created_at: string // ISO 8601
-  updated_at: string // ISO 8601
-  deleted_at: string | null // tombstone
-  occurred_on: string // YYYY-MM-DD, local calendar date
-  amount_original: number // integer, minor units of `currency`
-  currency: string // ISO 4217
-  category: Category // from CATEGORIES
-  category_source: 'manual' | 'rule' | 'ocr' | 'legacy'
-  place_id: string | null
-  place_label_override: string | null // used only when place_id is null
-  location: { lat: number; lng: number } | null // set only inside the GPS window
-  note: string | null
-  items?: LineItem[] // optional; never fabricated during parsing
 }
 
-type Place = {
-  id: string
-  name: string
-  lat: number | null
-  lng: number | null
-  radius_m: number // 50 for clustered places
-  updated_at: string
-  deleted_at: string | null
-}
-
-type Rate = {
-  currency: string // ISO 4217, not the base currency
-  date: string // YYYY-MM-DD
-  rate_micro: number // integer; XOF minor units per 1 major unit × 10^6
-  updated_at: string
-}
+// Phone (Dexie v5 additions)
+// outbox:    event_id (pk), status: 'pending' | 'sent' | 'acked', attempts, last_error
+// conflicts: id (pk), entity_type, entity_id, loser_payload, winner_version, archived_at
+// device:    id (pk), created_at
+// sync_meta: key (pk), value   // pull cursor, last_success_at
 ```
-
-Removed from v3 design: `source` on rates (manual only in Path B), `version` on places, and model-based category sources.
 
 ## 6. Tasks
 
-Only phases in this section may be started, in the order shown. Each phase is one branch and one PR. Each task is one commit, with its ID at the start of the message.
-
-**Gate types**
+Gate types:
 
 - **AUTO:** the agent runs the phase to completion.
-- **HM (human at merge):** the agent writes `docs/device-checks/<ID>.md` with exact steps and expected values. The PR is opened marked `HM: <ID>`. The agent continues to the next phase without waiting. The owner runs the check and records the result in the PR before merging.
+- **HM (human at merge):** the agent writes `docs/device-checks/<ID>.md`. The owner runs it and records the result in the PR. The agent does not wait.
+- **BLOCK:** the agent stops until the named approval or result exists.
 
-### Path A — closed
+Each phase is one branch and one PR, stacked on the previous one. Each task is one commit with its ID at the start of the message.
 
-Phase status is recorded in the PR stack. The detailed Path A checklist is in the v3 history of this file.
+### PR-00 — Plan v5 (owner merges first)
 
-| Phase        | PR      | Status                     |
-| ------------ | ------- | -------------------------- |
-| A0 baseline  | #18     | merged or in stack         |
-| baseline fix | #19     | in stack                   |
-| A1–A6        | #20–#25 | in stack; A4 HM pending    |
-| A7 closure   | —       | pending (verified by B0.1) |
+Branch `docs/c00-plan-v5`. Replaces `MAP.md` and `PROTOCOL.md`.
 
-### PR-00 — Plan v4 (owner merges first)
+- [ ] **PR-00** Both files merged. _Done when:_ `grep -n "Status:\*\* v5" MAP.md` matches.
 
-Branch `docs/b00-plan-v4`. Replaces this file and `PROTOCOL.md`.
+### C0 — Connectivity spike (`docs/c0-spike`, BLOCK at C0.3)
 
-- [x] **PR-00** Both files merged to `main` (done, PR #27).
-  - _Done when:_ `grep -n "Status:\*\* v4" MAP.md` matches, and `grep -n "Protocol.*v4" PROTOCOL.md` matches.
+- [ ] **C0.1** Write `docs/architecture-c0.md`: PWA origin, Pi MagicDNS name, intended API origin. No secrets. _Done when:_ the file exists and contains no token, key, or IP that is marked as secret.
+- [ ] **C0.2** Write `docs/device-checks/C0.md` with exact `tailscale serve` commands that expose only a health endpoint (`/healthz` returning `{ "ok": true }`). The owner runs them. _Done when:_ the file exists. The agent makes no change to the dev service.
+- [ ] **C0.3 BLOCK:** Owner runs C0.md. Pixel 9 Chrome tests the GitHub Pages origin calling the health endpoint over HTTPS. Pass or fail, with the console output recorded. If it fails, the agent tests fallback F13 (PWA served from the Pi over the tailnet) using the same method. _Done when:_ one topology passes on Pixel 9 Chrome. If both fail, **STOP**.
 
-### B0 — Verify and record (`docs/b0-verify`, AUTO)
+### C1 — Toolchain (`chore/c1-toolchain`, AUTO)
 
-- [x] **B0.1** Confirm Path A closure. Run `git log main --oneline | head -20` and check that A7 is merged (done, PR #28).
-  - _Done when:_ the closure commit is on `main`. If it is not, **STOP** (PROTOCOL §5.5).
-- [x] **B0.2** Create `docs/decisions-b.md` with BD1–BD12 from §10, marked locked (done, PR #28).
-  - _Done when:_ the file has 12 rows, each with a value.
-- [x] **B0.3** Record the Gate B baseline in `docs/decisions-b.md`: `npm run type-check`, `npx vitest run`, `npm run build`, with exit codes (done, PR #28).
-  - _Done when:_ all three exit 0. If any fails, **STOP**.
+Isolated. No sync code. A version is used only if it is published and stable, and the agent verifies that from the registry before changing anything.
 
-### F1 — OCR local assets (`fix/ocr-local-assets`, AUTO, checked in H2)
-
-- [x] **F1.1** Read `src/composables/useOCR.ts`. Record the current `createWorker` call and its line numbers in `docs/decisions-b.md` (done, PR #29).
-  - _Done when:_ recorded.
-- [x] **F1.2** List `public/tesseract/` with `ls`. Configure `createWorker` with explicit same-origin `workerPath`, `corePath`, and `langPath` that point at the files found there. Use the exact file names on disk (done, PR #29).
-  - _Done when:_ `grep -n "workerPath\|corePath\|langPath" src/composables/useOCR.ts` shows all three; `npm run build` exits 0. If a required file is missing from `public/tesseract/`, **STOP** and report the missing name.
-- [x] **F1.3** Add `tests/unit/composables/useOCR.spec.ts`. Mock `tesseract.js` and assert that the three paths are local and same-origin (done, PR #29).
-  - _Done when:_ `npx vitest run tests/unit/composables/useOCR.spec.ts` exits 0.
-- [x] **F1.4** After `npm run build`, confirm the Tesseract files are in `dist/` (done, PR #29).
-  - _Done when:_ `ls dist/tesseract` lists the same file names as `public/tesseract`.
-
-_Phase VERIFY:_ type-check, `npx vitest run`, build. Human check: **H2** (B5.10).
-
-### B1 — Pure data foundation (`feat/b1-pure-data`, AUTO)
-
-No runtime module imports the new files except tests.
-
-- [x] **B1.1** Create `src/data/currencyExponents.ts` with an ISO 4217 exponent for every currency in `src/data/currencies.ts` (XOF 0, EUR 2, USD 2, and the rest). Export `exponentOf(code)`, which throws on unknown codes (done, PR #30).
-  - _Done when:_ a unit test passes for every code in `currencies.ts`, and rejects `"ZZZ"`.
-- [x] **B1.2** Create `src/utils/money.ts` with `toMinor(amount, currency)` and `fromMinor(minor, currency)`. Reject non-finite input, unknown currency, and non-integer minor values. Use `Math.round(amount × 10^exp)` (done, PR #30).
-  - _Done when:_ `npx vitest run tests/unit/utils/money.spec.ts` exits 0 and covers 1234.50 EUR → 123450, 1500 XOF → 1500, round trips, and each rejection.
-- [x] **B1.3** Create `src/schemas/expense.v4.schema.ts` matching §5. Do not import it anywhere in runtime code (done, PR #30).
-  - _Done when:_ a schema test accepts a valid record and rejects a float `amount_original`, a 2-letter currency, a non-date `occurred_on`, and an unknown category.
-- [x] **B1.4** Create `src/schemas/receipt.schema.ts`. `items` is optional, and parsing never creates items (done, PR #30).
-  - _Done when:_ tests cover with items, without items, and an invalid item.
-- [x] **B1.5** Create `src/db/migrations/v3ToV4.ts` with pure `migrateExpenseV3(record)`. Apply: missing currency → XOF (BD5); label-only location → `place_id: null` and the label in `place_label_override` (BD3); date with time → date part only (BD4); `category_source: 'legacy'` (done, PR #30).
-  - _Done when:_ every record in `tests/fixtures/legacy-expenses.json` maps to output that passes the B1.3 schema.
-- [x] **B1.6** Add `tests/unit/db/v3ToV4.spec.ts`, asserting each field for: valid, legacy with items, legacy without items, missing currency, label-only location, and timestamped date (done, PR #30).
-  - _Done when:_ `npx vitest run tests/unit/db/v3ToV4.spec.ts` exits 0, and `git diff -- tests/fixtures` is empty.
-- [x] **B1.7** Create `docs/category-map-legacy.csv` with the columns `legacy_value,count,proposed_category,approved`. Leave `approved` blank. Do not apply the mapping (done, PR #30).
-  - _Done when:_ every distinct legacy category in the fixture has a row, and `grep -rn "category-map-legacy" src` prints nothing.
+- [ ] **C1.1** Write `docs/versions.md` with the current and target version of Node, npm, Vite, Vitest, vue-tsc, and the Vue plugins, and the baseline results. _Done when:_ every row has a version verified from the registry.
+- [ ] **C1.2** Upgrade Vite, Vitest, vue-tsc, and required plugins to target versions that are stable. If a target major is not stable, keep the current version and record it in `docs/versions.md`. _Done when:_ type-check, `npx vitest run`, and build exit 0.
+- [ ] **C1.3** Check `radix-vue`, `reka-ui`, `defu`, `nanoid`, and TypeScript compiler options for deprecations. Apply only required changes. _Done when:_ type-check, tests, and build exit 0.
 
 _Phase VERIFY:_ type-check, `npx vitest run`, build.
 
-### B2 — Runtime schema v4 and backup (`feat/b2-runtime-schema-backup`, AUTO, HM H1)
+### C2 — Sync protocol (`docs/c2-protocol`, BLOCK at C2.3)
 
-The only phase that changes the Dexie version.
+- [ ] **C2.1** Write `docs/sync-protocol.md`: event envelope, entity and device identity, idempotency, per-entity versioning, ordering, ack semantics, retry and duplicate handling, pull cursor, schema rejection, tombstone retention. _Done when:_ each field in §5 is defined, with an example for each case.
+- [ ] **C2.2** In the same file: phone-wins rule, version comparison, delete-versus-edit outcome, loser archive format, stale and out-of-order handling. _Done when:_ each conflict case has a deterministic outcome written as a table row.
+- [ ] **C2.3 BLOCK:** Owner reads `docs/sync-protocol.md` (about 15 minutes) and replies "approved" or lists required changes. _Done when:_ approval is recorded in the PR. No sync code is written before this.
 
-- [x] **B2.1** In `src/db/dexie.ts`, keep v1–v3 unchanged. Add `version(4)` with `expenses` (indexes `occurred_on`, `deleted_at`, `category`), `places`, and `rates`. Its upgrade calls `migrateExpenseV3` (done, PR #31).
-  - _Done when:_ `grep -n "version(" src/db/dexie.ts` lists 1–4; `git diff` shows no change inside the v1–v3 blocks; type-check exits 0.
-- [x] **B2.2** Add `toView(expenseV4)` to `src/stores/expenses.ts`, using `fromMinor` (done, PR #31).
-  - _Done when:_ tests cover XOF, EUR and USD; `git diff --stat` shows no `.vue` file changed.
-- [x] **B2.3** `createExpense` writes a v4 record: UUID, `amount_original` via `toMinor`, currency, `version: 1`, `created_at`, `updated_at`, `occurred_on`. If there are no items, create one default item (T1.2) (done, PR #31).
-  - _Done when:_ a store test asserts the persisted shape.
-- [x] **B2.4** Editing increments `version` and sets `updated_at`, and leaves other fields unchanged (done, PR #31).
-  - _Done when:_ a test shows version 1 → 2.
-- [x] **B2.5** `deleteExpense` sets `deleted_at`. Ordinary selectors filter tombstones. The raw table keeps the row (done, PR #31).
-  - _Done when:_ a test confirms the row is excluded from selectors and still in Dexie; `grep -rn "db.expenses" src` shows every call either filtering `deleted_at` or justified in the PR.
-- [x] **B2.6** OCR draft confirmation in `src/stores/drafts.ts` converts to minor units and does not create a duplicate default item (done, PR #31).
-  - _Done when:_ a test shows a 12.50 EUR draft stored as 1250.
-- [x] **B2.7** `src/db/seed.ts` writes v4 records (done, PR #31).
-  - _Done when:_ every seeded record passes the B1.3 schema.
-- [x] **B2.8** Create `src/utils/exportImport.ts` with `exportAll(now?)`. Output: `{ schema_version: 4, exported_at, expenses, places, rates }`, including tombstones. `now` is injectable (done, PR #31).
-  - _Done when:_ two exports of the same data with the same injected time are byte-identical.
-- [x] **B2.9** Add `importAll(json)`. Reject `schema_version > 4`. Validate every row. Write expenses, places and rates in one transaction. Skip identical IDs. Report conflicting IDs without overwriting. Any invalid row rejects the whole import (done, PR #31).
-  - _Done when:_ tests cover valid import, duplicates, conflicts, future version, malformed row, injected failure with no partial writes, and export → import → export byte-identical.
-- [x] **B2.10** Add Export and Import controls to `src/views/SettingsView.vue`, with success and failure messages (done, PR #31).
-  - _Done when:_ component tests cover both paths; `npm run build` exits 0.
-- [x] **B2.11** Money invariant test: every persisted monetary field across the v4 writers is an integer (done, PR #31).
-  - _Done when:_ `npx vitest run tests/unit/db/money-invariant.spec.ts` exits 0.
-- [x] **B2.12** HM: write `docs/device-checks/H1.md` (see §9, item 3) (done, PR #31).
-  - _Done when:_ the file is committed.
+### C3 — Phone events and Dexie v5 (`feat/c3-phone-events`, AUTO after C2.3)
 
-_Phase VERIFY:_ type-check, `npx vitest run`, build. Human check: **H1**.
+The only Dexie upgrade in Path C.
 
-### B3 — Places (`feat/b3-places`, AUTO)
+- [ ] **C3.1** Add Dexie v5 with `outbox`, `conflicts`, `device`, and `sync_meta`. The upgrade preserves all v4 data. _Done when:_ a v4 fixture migrates with expenses, places, rates, and tombstones unchanged.
+- [ ] **C3.2** Add `getDeviceId()`, which creates and stores a UUID once. _Done when:_ the ID is the same after a reload in a test.
+- [ ] **C3.3** Move the remaining `localStorage` settings into Dexie within the same v5 upgrade. _Done when:_ settings round-trip through the migration, and `grep -rn "localStorage" src` returns only the migration reader.
+- [ ] **C3.4** Add the event builder and outbox append. Events match §5. _Done when:_ unit tests check the envelope and that writes are atomic with the entity change.
+- [ ] **C3.5** Wire every expense, place, and rate writer to emit one event. Deletes emit a tombstone. Audit and list every write path: seed, import, OCR confirm, batch save, edit, delete. _Done when:_ each writer has a test asserting exactly one event, and `grep -rn "db.expenses.\(add\|put\|update\|delete\)" src` shows no writer outside the event-emitting layer.
+- [ ] **C3.6** Outbox state: pending until acked. A retry never creates a second logical event. _Done when:_ tests cover pending → sent → acked and a retry after a lost ack.
 
-- [x] **B3.1** Create `src/stores/places.ts` with `createPlace`, `renamePlace`, `deletePlace` (soft), `listPlaces` (excludes tombstones) (done, PR #32).
-  - _Done when:_ tests cover create, rename, delete, and exclusion.
-- [x] **B3.2** Create `src/utils/clusterPlaces.ts` with pure `clusterPoints(points, 50)` using Haversine distance. Add `tests/fixtures/places-20.json` (done, PR #32).
-  - _Done when:_ the 20-point fixture gives the expected clusters and centers, and boundary tests at 49.9 m and 50.1 m pass.
-- [x] **B3.3** Create `src/utils/gpsWindow.ts` with `shouldCaptureGps(occurredAtIso, nowIso)`. True only when 0 ≤ now − occurred < 5 min (done, PR #32).
-  - _Done when:_ tests show 4:59 → true, 5:00 → false, future → false, invalid date → false.
-- [x] **B3.4** Create `src/utils/resolvePlaceSelection.ts`. Returns exactly one of `{ place_id }` or `{ place_label_override }`. Empty input throws (done, PR #32).
-  - _Done when:_ tests cover chip selection, free text, empty, and an invalid selection.
-- [x] **B3.5** Create `src/components/map/PlacePicker.vue` with frequent-place chips, free text, and an optional pin. It emits only the B3.4 result (done, PR #32).
-  - _Done when:_ component tests cover chip, text, and empty input.
-- [x] **B3.6** Integrate `PlacePicker` into `src/components/map/LocationPickerModal.vue` and `src/components/ExpenseFormNew.vue`. Cancelling triggers no GPS capture (done, PR #32).
-  - _Done when:_ component tests pass, including the cancel case; existing tests pass unchanged.
+_Phase VERIFY:_ type-check, `npx vitest run`, build, Gate G1 (schema guard) and G2 (event guard) from PROTOCOL §2.
+
+### C4 — Pi ingestion (`feat/c4-pi-ingest`, AUTO, HM)
+
+- [ ] **C4.1** Scaffold `sync-service/` with an SQLite schema for devices, events, entity versions, and conflicts. Use built-in `node:sqlite` on Node 24 (§10 P4). _Done when:_ the schema test creates the database from scratch.
+- [ ] **C4.2** Bearer-token auth and validation. Reject bad credentials, malformed payloads, and unsupported `schema_version`. The token is read from a file outside the repo. _Done when:_ tests cover each rejection, and `gitleaks detect --no-git` finds no token in the repo.
+- [ ] **C4.3** Idempotent ingestion. A duplicate `event_id` after the first durable write is a no-op. _Done when:_ a replay test shows one stored row.
+- [ ] **C4.4** Bind to the Tailscale interface only. _Done when:_ `ss -ltn` (run by the owner, see the checklist) shows no `0.0.0.0` listener for the sync port.
+- [ ] **C4.5** `/healthz` returns status and schema version only. No data, no secrets. Logs contain no tokens. _Done when:_ tests check the response body.
+- [ ] **C4.6** HM: write `docs/device-checks/C4.md` with the systemd unit and the owner's install commands. The unit is separate from the dev service. _Done when:_ the file is committed.
+
+### C5 — Sync client and conflicts (`feat/c5-sync-client`, AUTO)
+
+- [ ] **C5.1** Pure conflict resolver: phone wins, loser snapshot goes to `conflicts`. Tests cover concurrent edits, stale events, duplicates, and delete-versus-edit. _Done when:_ every case in `docs/sync-protocol.md` has a passing test.
+- [ ] **C5.2** Push client: sends pending events, updates the outbox on ack, and leaves failures pending. _Done when:_ mocked tests show no ack → event stays pending.
+- [ ] **C5.3** Pull client: validates, deduplicates, orders, and applies each event once. _Done when:_ repeated pulls of the same cursor apply nothing new.
+- [ ] **C5.4** Exponential backoff with a cap. Resumes on startup and on reconnect. _Done when:_ tests cover failure, backoff growth, the cap, and resume.
+- [ ] **C5.5** Sync status: pending, failed, last success. The Path B pending counter keeps its meaning. _Done when:_ component tests show the three states.
 
 _Phase VERIFY:_ type-check, `npx vitest run`, build.
 
-### B4 — FX and analytics (`feat/b4-fx-analytics`, AUTO)
+### C6 — Geocoding proxy (`feat/c6-geocoding-proxy`, AUTO, HM)
 
-- [x] **B4.1** Create `src/stores/rates.ts`: upsert by (currency, date), exact-date lookup, and status `ok` or `missing` (done, PR #33).
-  - _Done when:_ tests cover create, edit, exact lookup, and missing.
-- [x] **B4.2** Create `src/utils/fx.ts` with `toBase(amountMinor, currency, date, rates)`. Same currency returns the input unchanged. Otherwise: `baseMinor = roundHalfAwayFromZero(amountMinor × rate_micro / (10^exp × 10^6))`, computed with BigInt. No fallback. Missing rate throws `MissingRateError` (done, PR #33).
-  - _Done when:_ tests cover same currency, a hit, a miss, half-unit rounding both ways, and no fallback to a nearby date.
-- [x] **B4.3** Create `src/utils/groupByDay.ts`. Stable order. Does not mutate its input (done, PR #33).
-  - _Done when:_ a 1,000-record fixture gives the expected groups and the input is unchanged.
-- [x] **B4.4** Create `src/utils/monthTotals.ts`, using `toBase` and excluding tombstones (done, PR #33).
-  - _Done when:_ hand-computed fixtures for XOF, EUR and USD match, and a missing rate throws.
-- [x] **B4.5** Update `src/utils/math/analytics.ts`, `src/utils/math/scroogeAggregator.ts`, and `src/stores/analytics.ts` so all money uses minor units and `toBase` (done, PR #33).
-  - _Done when:_ tests cover multi-currency totals, category aggregation, tombstone exclusion, and missing-rate propagation.
-- [x] **B4.6** Create `src/views/RecentView.vue`: grouped by day, month filter, base-currency totals, and empty state (done, PR #33).
-  - _Done when:_ component tests cover normal, empty, and filtered states.
-- [x] **B4.7** On `MissingRateError`, show an "Add rate" prompt that opens rate entry (done, PR #33).
-  - _Done when:_ a component test shows the prompt and the entry flow.
-- [x] **B4.8** Register the RecentView route in `src/router/index.ts` (done, PR #33).
-  - _Done when:_ a router test resolves the route.
+- [ ] **C6.1** Pi endpoint validates coordinates and calls the provider. Provider credentials stay on the Pi. _Done when:_ a test shows the key is absent from responses and from the client bundle.
+- [ ] **C6.2** `useGeocoding.ts` uses the proxy, with a cache and a fallback. _Done when:_ tests cover success, cache hit, timeout, offline, and provider error.
+- [ ] **C6.3** HM: device check on Pixel 9 (`docs/device-checks/C6.md`). Expect the approved endpoint, and local entry still works with the proxy stopped. _Done when:_ the owner records the result.
 
-_Phase VERIFY:_ type-check, `npx vitest run`, build.
+### C7 — Backups and restore (`feat/c7-backups`, HM with BLOCK at C7.4)
 
-### B5 — Batch logging (`feat/b5-batch-logging`, AUTO, HM H2)
+- [ ] **C7.1** Snapshot script using SQLite's online backup, so the live database is never copied mid-write. _Done when:_ the snapshot opens and passes `PRAGMA integrity_check`, and the live file is unchanged.
+- [ ] **C7.2** HM: owner runs the `rclone config` steps in `docs/device-checks/C7.md` and enters the crypt password. The agent writes the config template with placeholders only. _Done when:_ `rclone ls` of the encrypted remote lists the upload, and the file contents are unreadable without the password.
+- [ ] **C7.3** Restore script that writes to a temporary directory. The live replica is never touched. A short runbook in `docs/restore.md`. _Done when:_ the script runs against a test snapshot.
+- [ ] **C7.4 BLOCK:** Owner runs the restore drill from the runbook. The agent compares row, event, and tombstone counts with the snapshot. _Done when:_ the owner records integrity_check = ok and matching counts. Upload success alone does not count.
 
-- [x] **B5.1** Add batch helpers to `src/stores/drafts.ts`: multiple unsaved rows, local-date normalization, OCR prefill, and persistence across reload (done, PR #34).
-  - _Done when:_ tests cover persistence, day boundaries under a fixed `TZ`, and OCR prefill without losing rows.
-- [x] **B5.2** Create `src/components/batch/EntryRow.vue`: amount (`inputmode="decimal"`), currency, category chips, PlacePicker, note. Parse the amount string and call `toMinor` here, once (done, PR #34).
-  - _Done when:_ component tests cover input, validation, and emitted v4-compatible data.
-- [x] **B5.3** Add Add & Next to `src/components/ExpenseFormNew.vue`. Unsaved rows stay intact between additions (done, PR #34).
-  - _Done when:_ a test adds three rows in one session and keeps all three.
-- [x] **B5.4** Create `src/views/LogDayView.vue`: date defaults to today, multiple rows, one Save. Register the route (done, PR #34).
-  - _Done when:_ router and component tests pass.
-- [x] **B5.5** Add `saveBatch(rows, date)` in one Dexie transaction (done, PR #34).
-  - _Done when:_ five rows save; an injected failure leaves zero rows.
-- [x] **B5.6** In `saveBatch`, call `shouldCaptureGps` per row and store `location` only when it returns true (done, PR #34).
-  - _Done when:_ a test confirms only eligible rows carry coordinates.
-- [x] **B5.7** Pending counter (BD9): number of expenses created since the last successful export. Export success resets it. Export failure does not (done, PR #34).
-  - _Done when:_ tests cover increment, reset, and failure preservation.
-- [x] **B5.8** Add a Log Day link to navigation (done, PR #34).
-  - _Done when:_ build exits 0.
-- [x] **B5.9** Editing in `src/components/ExpensesList.vue` and `src/components/ledger/ExpenseEditDrawer.vue` persists v4 fields. Delete creates a tombstone (done, PR #34).
-  - _Done when:_ store and component tests pass.
-- [x] **B5.10** HM: write `docs/device-checks/H2.md` (see §9, item 3). It covers batch saving offline, reopening the app, the pending counter, OCR offline through F1, and the tap count (done, PR #34).
-  - _Done when:_ the file is committed.
+### C8 — Production PWA (`chore/c8-prod-pwa`, AUTO, HM)
 
-_Phase VERIFY:_ type-check, `npx vitest run`, build. Human check: **H2**.
+- [ ] **C8.1** The phone loads the production build over the approved topology from C0. _Done when:_ the app's API origin matches the C0 result.
+- [ ] **C8.2** The sync service runs as its own systemd unit. Restart and logs verified by the owner. _Done when:_ the owner's checklist output shows it running after restart.
+- [ ] **C8.3** HM: installed PWA opens offline, survives a restart, and resumes sync after reconnect (`docs/device-checks/C8.md`). _Done when:_ the owner records the result.
+- [ ] **C8.4** Local gitleaks and knip checks. _Done when:_ both pass, or each finding is listed with a decision.
+- [ ] **C8.5** Bundle-size and coverage budgets written to `docs/budgets.md`. _Done when:_ the numbers are reproducible with a command.
+- [ ] **C8.6** CI gates are proposed in `docs/ci-proposal.md` only. Nothing in `.github/` changes. _Done when:_ the proposal exists.
 
-### B6 — Budgets (`feat/b6-budgets`, AUTO)
+### C9 — Closure (`docs/c9-closure`, AUTO plus HM)
 
-- [x] **B6.1** Characterize `src/stores/budgets.ts` and `src/components/dashboard/BudgetSummaryCard.vue`. Record current behavior in `docs/decisions-b.md` (done, PR #35).
-  - _Done when:_ the notes are recorded.
-- [x] **B6.2** Create `src/utils/budgetStatus.ts` with `budgetStatus(budgetMinor, spentMinor)`: `ok` below 80%, `warn` from 80% to below 100%, `over` at 100% or more. A zero or negative budget returns `invalid` (done, PR #35).
-  - _Done when:_ tests cover 79%, 80%, 100%, 120%, zero, and negative.
-- [x] **B6.3** `src/stores/budgets.ts` takes spent amounts from `monthTotals` in XOF, excluding tombstones (done, PR #35).
-  - _Done when:_ tests cover under, warn, over, a deleted expense, and a foreign-currency expense.
-- [x] **B6.4** `BudgetSummaryCard.vue` uses `budgetStatus` (done, PR #35).
-  - _Done when:_ component tests cover all statuses and an empty budget.
-- [x] **B6.5** `src/views/BudgetView.vue` shows threshold status and progress (done, PR #35).
-  - _Done when:_ component tests pass.
-- [x] **B6.6** Add the alert keys to the English and French locale files (done, PR #35).
-  - _Done when:_ a test confirms both locales have the same key set.
+- [ ] **C9.1** Focused tests for protocol, outbox, conflicts, and the Pi service. _Done when:_ duplicate, retry, stale, and tombstone cases pass.
+- [ ] **C9.2** HM: two-device sync. Create, edit, delete, offline recovery, and retry, with no duplicates and no resurrected deletes (`docs/device-checks/C9.md`). _Done when:_ the owner records the result.
+- [ ] **C9.3** Forced conflict: the loser is archived and the phone-wins result is applied. _Done when:_ the test or check output shows both.
+- [ ] **C9.4** Restore evidence from C7.4 recorded. _Done when:_ the counts are in `docs/evidence/`.
+- [ ] **C9.5** Five-command gate plus the Path C guards: `npm run type-check && npx vitest run && npm run build && npm run lint && npm run format:check`. _Done when:_ all five exit 0 and G1–G4 pass.
+- [ ] **C9.6** Update §6 with PR numbers and §9 to "None". _Done when:_ every C task has a status.
 
-_Phase VERIFY:_ type-check, `npx vitest run`, build.
-
-### B7 — Deterministic suggestions (`feat/b7-suggestions`, AUTO)
-
-- [x] **B7.1** Create `src/utils/suggestCategory.ts` with `suggestCategory(key, history)`. Returns the most frequent valid category for the key, or `null` when there is no match or the top two are tied (done, PR #36).
-  - _Done when:_ tests cover match, no match, tie, and an invalid historical category.
-- [x] **B7.2** Update `src/composables/useAutoCategorization.ts` to build the history lookup, constrained to `CATEGORIES` (done, PR #36).
-  - _Done when:_ tests cover ranking and invalid-label rejection.
-- [x] **B7.3** Add `tests/eval/suggestions.spec.ts`. It evaluates on the legacy fixture only, with no network, and writes `docs/suggestions.md` with precision, sample size, and method (done, PR #36).
-  - _Done when:_ the file contains the figures from the run. The figure is not presented as a forecast.
-- [x] **B7.4** Set `category_source`: accepting a suggestion → `rule`; accepting an OCR category → `ocr`; any manual change → `manual` (done, PR #36).
-  - _Done when:_ tests cover manual entry, accept, reject, and a later manual change.
-- [x] **B7.5** Update `src/utils/ocrHeuristics.ts`: reject labels outside `CATEGORIES`, and never overwrite a user-selected category (done, PR #36).
-  - _Done when:_ tests cover both.
-- [x] **B7.6** Add a one-tap suggestion chip to `EntryRow.vue` and the expense edit UI. Applied only on tap (done, PR #36).
-  - _Done when:_ component tests cover accept, reject, and change.
-
-_Phase VERIFY:_ type-check, `npx vitest run`, build.
-
-### B8 — Closure (`docs/b8-closure`, AUTO, HM H3)
-
-- [x] **B8.1** Add `src/config/flags.ts` with `LEGACY_DASHBOARD` (default `true`). The flag controls visibility only. Routes stay registered (done, PR #37).
-  - _Done when:_ router tests pass with the flag on and off.
-- [x] **B8.2** Gate legacy analytics in `src/views/DashboardView.vue` on the flag (done, PR #37).
-  - _Done when:_ tests cover both flag states.
-- [x] **B8.3** Tombstone guard: insert live and deleted expenses and assert that expense lists, monthly totals, budgets, charts, category aggregations and recent views all exclude the deleted ones (done, PR #37).
-  - _Done when:_ `npx vitest run tests/unit/tombstones.spec.ts` exits 0.
-- [x] **B8.4** Confirm Path B scope: `find src -path "*sync*" -o -path "*outbox*"` prints nothing, and there is no Pi code (done, PR #37).
-  - _Done when:_ the command prints nothing.
-- [x] **B8.5** Run the five-command gate: `npm run type-check && npx vitest run && npm run build && npm run lint && npm run format:check` (done, PR #37).
-  - _Done when:_ all five exit 0.
-- [x] **B8.6** HM: write `docs/device-checks/H3.md` (see §9, item 3). It covers GPS inside and outside the window, manual place cancel, a monthly total against a hand calculation, scrolling a 1,000-entry list, and accept, reject and change on a suggestion (done, PR #37).
-  - _Done when:_ the file is committed.
-- [x] **B8.7** Update §6 with the PR numbers for every Path B phase. Set §9 to "None" (done, PR #37).
-  - _Done when:_ every B task has a status and a PR.
-
-**Path B is complete when `main` passes B8.5 and H1, H2 and H3 are recorded as passed.**
-
-### Deferred — not scheduled
-
-| Item                                                                         | Reason                                     |
-| ---------------------------------------------------------------------------- | ------------------------------------------ |
-| Path C: sync engine, Pi service, backups, Tailscale-only endpoint, conflicts | Architecture change; separate plan later   |
-| P8 insights                                                                  | Starts after Path C has run for four weeks |
-| Vite 5 → latest major (T0.10)                                                | Tool change; needs compatibility evidence  |
-| TypeScript 7 / vue-tsc (T0.12)                                               | Research only                              |
-| Oxlint (T0.13)                                                               | Conditional on benchmark                   |
-| `defu`/`nanoid` runtime follow-up (T0.14)                                    | Changes runtime bundle hash                |
-| CI Node version (20 vs 24)                                                   | Owner CI                                   |
-| Model-based category suggestions                                             | Excluded (decision 17)                     |
+**Path C is complete when `main` passes C9.5 and the owner records C0.3, C2.3, C6.3, C7.4, C8.3, and C9.2.**
 
 ## 7. Tool decisions
 
-- No new dependencies in Path B. Adding one needs an owner decision in §10 first.
-- Dexie stays at its current `^4.2.1` range. Path B changes the schema, not the library.
-- Vite, Vitest, ESLint, Prettier, `vue-tsc`: unchanged.
-- Tesseract: local same-origin paths (F1). Precache exclusion stays deferred.
+- Path C adds the sync service and its SQLite library. Use built-in `node:sqlite` on Node 24. Use `better-sqlite3` only if `node:sqlite` fails on the Pi, and record the reason in `docs/decisions-c.md`.
+- `rclone` is installed on the Pi with the system package manager. It is not a project dependency.
+- Vite, Vitest, and vue-tsc move only in C1, and only to stable targets.
+- No new dependency in the PWA beyond what C1 to C6 require. Each addition is listed in `docs/decisions-c.md`.
 
 ## 8. Execution
 
-See `PROTOCOL.md` v4.
+See `PROTOCOL.md` v5.
 
 ## 9. Owner touchpoints (complete list)
 
-None
+1. Merge PR-00.
+2. Confirm 4b and 4c are recorded. Confirm Path B H1, H2, H3 are recorded. Reply "confirmed" or name the missing one.
+3. C0.3: run the connectivity checklist on Pixel 9 and report pass or fail (blocking).
+4. C2.3: read `docs/sync-protocol.md` and reply "approved" or list changes (blocking, about 15 minutes).
+5. C4.6, C8.2: run the systemd install commands the agent writes, and paste the output (about 10 minutes).
+6. C7.2: run the `rclone` setup and enter the crypt password once (about 20 minutes).
+7. C6.3, C8.3, C9.2: device checks (C9.2 needs your second device).
+8. C7.4: run the restore drill (blocking for closure).
+9. Merge the Path C stack in order.
 
-## 10. Decisions (locked)
+Nothing else needs owner time.
 
-| ID   | Decision                   | Value                                                       | Source      |
-| ---- | -------------------------- | ----------------------------------------------------------- | ----------- |
-| BD1  | Base currency              | XOF                                                         | Spec        |
-| BD2  | Rate source                | Manual entry only; no network                               | Spec        |
-| BD3  | Legacy label-only location | `place_id: null`, label in `place_label_override`           | Spec        |
-| BD4  | Legacy date                | Date part of the stored value                               | Spec        |
-| BD5  | Missing legacy currency    | XOF                                                         | Spec        |
-| BD6  | Currency precision         | ISO 4217 table in `currencyExponents.ts`                    | Spec        |
-| BD7  | Budgets                    | Included                                                    | Spec        |
-| BD8  | Model-based suggestions    | Excluded                                                    | Spec        |
-| BD9  | Pending counter            | Since last successful export                                | Spec        |
-| BD10 | Export format              | JSON, `schema_version: 4`, tombstones included              | Spec        |
-| BD11 | Rate convention            | `rate_micro` integer, XOF minor units per major unit × 10^6 | Added in v4 |
-| BD12 | Legacy `category_source`   | `legacy`                                                    | Added in v4 |
+## 10. Decisions
 
-BD11 and BD12 were added in v4. Both are used without waiting for an answer. To change one, edit this table and rerun the affected tasks.
+| ID  | Decision            | Value                                                                  | Status                                   |
+| --- | ------------------- | ---------------------------------------------------------------------- | ---------------------------------------- |
+| P1  | Pi HTTPS name       | `tailscale serve` on the MagicDNS name                                 | Default, confirm or change               |
+| P2  | Pi runtime          | Node 24                                                                | Default, confirm or change               |
+| P3  | Encryption password | Held by the owner, offline; the Pi gets only the derived rclone config | Default, confirm or change               |
+| P4  | Pi SQLite library   | `node:sqlite`; `better-sqlite3` only as fallback                       | Default                                  |
+| P5  | Design review       | Mandatory (C2.3)                                                       | Locked                                   |
+| P6  | Conflict rule       | Phone wins; loser archived                                             | Locked                                   |
+| P7  | Dexie upgrade count | Exactly one, v4→v5 in C3                                               | Locked                                   |
+| P8  | Fallback topology   | PWA served from the Pi over the tailnet, if Pages cannot reach the Pi  | Locked, used only if C0.3 fails on Pages |
 
-**Path C decisions** (not needed for Path B): Pi endpoint address, conflict table shape, backup schedule. These are recorded when Path C is scheduled.
+"Default" means the agent proceeds with the stated value. The owner only needs to reply if a value is wrong.
