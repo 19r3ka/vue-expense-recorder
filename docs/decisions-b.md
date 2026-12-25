@@ -16,3 +16,11 @@
 | BD10 | Export format              | JSON, `schema_version: 4`, tombstones included              | locked |
 | BD11 | Rate convention            | `rate_micro` integer, XOF minor units per major unit × 10^6 | locked |
 | BD12 | Legacy `category_source`   | `legacy`                                                    | locked |
+
+## Gate B baseline (B0.3, 2026-12-25)
+
+| Command              | Exit code | Result                        |
+| -------------------- | --------- | ----------------------------- |
+| `npm run type-check` | 0         | pass                          |
+| `npx vitest run`     | 0         | 27 files, 144 tests passed    |
+| `npm run build`      | 0         | pass; PWA 58 precache entries |
