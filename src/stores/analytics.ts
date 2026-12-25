@@ -5,6 +5,7 @@ import { useBudgetsStore } from '@/stores/budgets'
 import { startOfMonth, endOfMonth, isWithinInterval, subMonths } from 'date-fns'
 import { aggregateMonthlyVitality, calculateScroogeIndex } from '@/utils/math/scroogeAggregator'
 import type { Expense, Category } from '@/schemas/expense.schema'
+import { expenseBaseAmount } from '@/utils/math/scroogeAggregator'
 
 export const useAnalyticsStore = defineStore('analytics', () => {
   const expenseStore = useExpensesStore()
@@ -56,7 +57,7 @@ export const useAnalyticsStore = defineStore('analytics', () => {
 
     const spendByCategory: Record<string, number> = {}
     expenses.forEach((e) => {
-      spendByCategory[e.category] = (spendByCategory[e.category] || 0) + e.amount
+      spendByCategory[e.category] = (spendByCategory[e.category] || 0) + expenseBaseAmount(e)
     })
 
     const sorted = Object.entries(spendByCategory)
