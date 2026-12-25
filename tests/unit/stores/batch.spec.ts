@@ -89,4 +89,14 @@ describe('batch helpers', () => {
     expect(records[0].location).toEqual({ lat: 6.1, lng: 1.2 })
     expect(records[1].location).toBeNull()
   })
+
+  it('keeps three Add & Next rows in one session', () => {
+    const store = useDraftsStore()
+    for (let i = 0; i < 3; i++)
+      store.addBatchRow({
+        ...prefillBatchRowFromOcr({ amount: 10 + i, currency: 'XOF', confidence: 90 }, '2026-01-15')
+      })
+    expect(store.batchRows).toHaveLength(3)
+    expect(loadBatchRows()).toHaveLength(3)
+  })
 })
