@@ -1,6 +1,6 @@
 import { db } from '@/db/dexie'
 import { CATEGORIES, type Category } from '@/data/categories'
-import { ExpenseSchema, type Expense, type ExpenseItem } from '@/schemas/expense.schema'
+import type { Expense, ExpenseItem } from '@/schemas/expense.schema'
 import { toMinor } from '@/utils/money'
 
 export const SEED_USER_ID = 'seed-user'
