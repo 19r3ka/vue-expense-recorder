@@ -33,8 +33,18 @@ export const useExpensesStore = defineStore('expenses', () => {
     state.loading = true
     state.error = null
     try {
-      const data = await db.expenses.orderBy('date').reverse().toArray()
-      state.expenses = data.map(sanitizeExpense)
+      const data = await db.expenses.orderBy('occurred_on').reverse().toArray()
+      const views: Expense[] = []
+      for (const raw of data) {
+        const v4 = ExpenseV4Schema.safeParse(raw)
+        if (v4.success) {
+          if (!v4.data.deleted_at) views.push(toView(v4.data))
+        } else {
+          const migrated = migrateExpenseV3(sanitizeExpense(raw))
+          if (!migrated.deleted_at) views.push(toView(migrated))
+        }
+      }
+      state.expenses = views.filter((e) => Boolean(e))
       return ok(state.expenses)
     } catch (e) {
       const error = createDatabaseError('Failed to fetch expenses', 'read', e)
@@ -153,13 +163,29 @@ export const useExpensesStore = defineStore('expenses', () => {
     state.loading = true
     state.error = null
     try {
-      const expense = state.expenses.find((e) => e.id === id)
-      if (expense?.receiptImageId) {
-        // Cascade delete: remove associated receipt
-        await db.receipts.delete(expense.receiptImageId)
+      const existing = state.expenses.find((e) => e.id === id)
+      if (!existing) {
+        await db.expenses.delete(id)
+        return ok(undefined)
       }
-
-      await db.expenses.delete(id)
+      let record: ExpenseV4 | null = null
+      const v4 = ExpenseV4Schema.safeParse(existing)
+      if (v4.success) {
+        record = v4.data
+      } else {
+        const legacy = ExpenseSchema.safeParse(existing)
+        if (legacy.success) record = migrateExpenseV3(legacy.data)
+      }
+      const now = new Date().toISOString()
+      const tombstone: ExpenseV4 = record
+        ? { ...record, deleted_at: now, updated_at: now, version: record.version + 1 }
+        : ({
+            ...(existing as unknown as ExpenseV4),
+            id,
+            deleted_at: now,
+            updated_at: now
+          } as ExpenseV4)
+      await db.expenses.put(tombstone)
       state.expenses = state.expenses.filter((e) => e.id !== id)
       return ok(undefined)
     } catch (e) {

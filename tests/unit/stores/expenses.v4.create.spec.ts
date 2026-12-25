@@ -82,4 +82,34 @@ describe('createExpense v4', () => {
       expect((updated.data as unknown as { amount_original: number }).amount_original).toBe(1250)
     }
   })
+
+  it('deleteExpense writes tombstone and filters from state', async () => {
+    const store = useExpensesStore()
+    const created = await store.createExpense({
+      id: '33333333-3333-4333-8333-333333333333',
+      version: 1,
+      created_at: '2026-01-15T12:00:00.000Z',
+      updated_at: '2026-01-15T12:00:00.000Z',
+      deleted_at: null,
+      occurred_on: '2026-01-15',
+      amount_original: 1000,
+      currency: 'XOF',
+      category: 'Food',
+      category_source: 'manual',
+      place_id: null,
+      place_label_override: null,
+      location: null,
+      note: 'Lunch'
+    })
+    expect(created.success).toBe(true)
+    const result = await store.deleteExpense('33333333-3333-4333-8333-333333333333')
+    expect(result.success).toBe(true)
+    expect(store.expenses).toHaveLength(0)
+    expect(db.expenses.put).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: '33333333-3333-4333-8333-333333333333',
+        deleted_at: expect.any(String)
+      })
+    )
+  })
 })
