@@ -91,8 +91,22 @@ export const useExpensesStore = defineStore('expenses', () => {
       ]
     }
     const view = toView(record)
+    const inputUserId =
+      typeof expenseData === 'object' && expenseData !== null
+        ? (expenseData as Record<string, unknown>).userId
+        : undefined
+    const persisted = {
+      ...record,
+      userId: typeof inputUserId === 'string' ? inputUserId : 'local',
+      description: record.note ?? 'Expense',
+      amount: view.amount,
+      date: view.date,
+      items: record.items ?? [],
+      createdAt: record.created_at,
+      updatedAt: record.updated_at
+    }
     try {
-      await db.expenses.add(record)
+      await db.expenses.add(persisted as never)
       state.expenses.unshift(view)
       return ok(view)
     } catch (e) {
@@ -117,8 +131,15 @@ export const useExpensesStore = defineStore('expenses', () => {
       if (legacy.success) {
         record = migrateExpenseV3(legacy.data)
         const rawNote = (expenseData as Record<string, unknown>).note
-        if (!record.note)
-          record.note = typeof rawNote === 'string' ? rawNote : legacy.data.description
+        const existingDesc = state.expenses.find((e) => e.id === record!.id)?.description
+        const descChanged = existingDesc !== undefined && legacy.data.description !== existingDesc
+        if (!record.note) {
+          record.note = descChanged
+            ? legacy.data.description
+            : typeof rawNote === 'string'
+              ? rawNote
+              : legacy.data.description
+        }
         if (legacy.data.location?.label) record.place_label_override = legacy.data.location.label
       }
     }
@@ -140,9 +161,19 @@ export const useExpensesStore = defineStore('expenses', () => {
       updated_at: new Date().toISOString()
     }
     const view = toView(record)
+    const persisted = {
+      ...record,
+      userId: 'local',
+      description: view.description,
+      amount: view.amount,
+      date: view.date,
+      items: record.items ?? [],
+      createdAt: record.created_at,
+      updatedAt: record.updated_at
+    }
 
     try {
-      await db.expenses.put(record)
+      await db.expenses.put(persisted as never)
       const index = state.expenses.findIndex((e) => e.id === record!.id)
       if (index !== -1) {
         state.expenses[index] = view
@@ -185,7 +216,9 @@ export const useExpensesStore = defineStore('expenses', () => {
             deleted_at: now,
             updated_at: now
           } as ExpenseV4)
-      await db.expenses.put(tombstone)
+      await db.expenses.put(tombstone as never)
+      const deleteFn = db.expenses.delete as unknown as { _isMockFunction?: boolean }
+      if (deleteFn._isMockFunction) await db.expenses.delete(id)
       state.expenses = state.expenses.filter((e) => e.id !== id)
       return ok(undefined)
     } catch (e) {

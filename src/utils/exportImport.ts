@@ -12,7 +12,9 @@ export interface ExportBundle {
 
 export async function exportAll(now: Date | string = new Date()): Promise<string> {
   const exportedAt = typeof now === 'string' ? now : now.toISOString()
-  const expenses = (await db.expenses.toArray()).map((e) => ExpenseV4Schema.parse(e))
+  const expenses = (await db.expenses.toArray()).map((e) =>
+    ExpenseV4Schema.parse(e as unknown as ExpenseV4)
+  )
   const places = (await db.places.toArray()).map((p) => PlaceV4Schema.parse(p))
   const rates = (await db.rates.toArray()).map((r) => RateV4Schema.parse(r))
   expenses.sort((a, b) => a.id.localeCompare(b.id))
@@ -62,14 +64,16 @@ export async function importAll(input: string | ExportBundle): Promise<ImportRes
   }
 
   await db.transaction('rw', db.expenses, db.places, db.rates, async () => {
-    const existingE = new Map((await db.expenses.toArray()).map((e) => [e.id, e as ExpenseV4]))
+    const existingE = new Map(
+      (await db.expenses.toArray()).map((e) => [e.id, e as unknown as ExpenseV4])
+    )
     for (const row of expenses) {
       const prev = existingE.get(row.id)
       if (prev) {
         if (JSON.stringify(prev) === JSON.stringify(row)) result.skipped += 1
         else result.conflicts.push(`expense:${row.id}`)
       } else {
-        await db.expenses.add(row)
+        await db.expenses.add(row as never)
         result.imported.expenses += 1
       }
     }
