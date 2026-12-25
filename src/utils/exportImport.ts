@@ -27,3 +27,77 @@ export async function exportAll(now: Date | string = new Date()): Promise<string
   }
   return JSON.stringify(bundle)
 }
+
+export interface ImportResult {
+  imported: { expenses: number; places: number; rates: number }
+  skipped: number
+  conflicts: string[]
+}
+
+export async function importAll(input: string | ExportBundle): Promise<ImportResult> {
+  let raw: unknown
+  try {
+    raw = typeof input === 'string' ? JSON.parse(input) : input
+  } catch {
+    throw new Error('Invalid export JSON')
+  }
+  const bundle = (raw ?? {}) as Record<string, unknown>
+  const version = bundle.schema_version
+  if (typeof version !== 'number' || version !== 4) {
+    throw new Error(`Unsupported schema_version: ${String(version)}`)
+  }
+  const expParsed = ExpenseV4Schema.array().safeParse(bundle.expenses ?? [])
+  const placeParsed = PlaceV4Schema.array().safeParse(bundle.places ?? [])
+  const rateParsed = RateV4Schema.array().safeParse(bundle.rates ?? [])
+  if (!expParsed.success || !placeParsed.success || !rateParsed.success) {
+    throw new Error('Invalid export row')
+  }
+  const expenses = expParsed.data
+  const places = placeParsed.data
+  const rates = rateParsed.data
+  const result: ImportResult = {
+    imported: { expenses: 0, places: 0, rates: 0 },
+    skipped: 0,
+    conflicts: []
+  }
+
+  await db.transaction('rw', db.expenses, db.places, db.rates, async () => {
+    const existingE = new Map((await db.expenses.toArray()).map((e) => [e.id, e as ExpenseV4]))
+    for (const row of expenses) {
+      const prev = existingE.get(row.id)
+      if (prev) {
+        if (JSON.stringify(prev) === JSON.stringify(row)) result.skipped += 1
+        else result.conflicts.push(`expense:${row.id}`)
+      } else {
+        await db.expenses.add(row)
+        result.imported.expenses += 1
+      }
+    }
+    const existingP = new Map((await db.places.toArray()).map((p) => [p.id, p as PlaceV4]))
+    for (const row of places) {
+      const prev = existingP.get(row.id)
+      if (prev) {
+        if (JSON.stringify(prev) === JSON.stringify(row)) result.skipped += 1
+        else result.conflicts.push(`place:${row.id}`)
+      } else {
+        await db.places.add(row)
+        result.imported.places += 1
+      }
+    }
+    const existingR = new Map(
+      (await db.rates.toArray()).map((r) => [`${r.currency}:${r.date}`, r as RateV4])
+    )
+    for (const row of rates) {
+      const key = `${row.currency}:${row.date}`
+      const prev = existingR.get(key)
+      if (prev) {
+        if (JSON.stringify(prev) === JSON.stringify(row)) result.skipped += 1
+        else result.conflicts.push(`rate:${key}`)
+      } else {
+        await db.rates.add(row)
+        result.imported.rates += 1
+      }
+    }
+  })
+  return result
+}
