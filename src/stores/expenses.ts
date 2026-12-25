@@ -2,6 +2,8 @@ import { computed, reactive } from 'vue'
 import { defineStore } from 'pinia'
 import { db } from '@/db/dexie'
 import { ExpenseSchema, type Expense } from '@/schemas/expense.schema'
+import type { ExpenseV4 } from '@/schemas/expense.v4.schema'
+import { fromMinor } from '@/utils/money'
 import type { ReceiptImageMetadata } from '@/schemas/receipt.schema'
 import { sanitizeExpense } from '@/utils/sanitizeExpense'
 import { ok, err, type Result } from '@/utils/result'
@@ -207,6 +209,28 @@ export const useExpensesStore = defineStore('expenses', () => {
     deleteReceipt
   }
 })
+
+export function toView(expense: ExpenseV4): Expense & ExpenseV4 {
+  const amount = fromMinor(expense.amount_original, expense.currency)
+  const legacyLocation = expense.location
+    ? {
+        latitude: expense.location.lat,
+        longitude: expense.location.lng,
+        label: expense.place_label_override ?? undefined
+      }
+    : undefined
+  return {
+    ...expense,
+    userId: 'local',
+    description: expense.note ?? 'Expense',
+    amount,
+    date: `${expense.occurred_on}T00:00:00.000Z`,
+    items: expense.items ?? [],
+    location: legacyLocation,
+    createdAt: expense.created_at,
+    updatedAt: expense.updated_at
+  } as unknown as Expense & ExpenseV4
+}
 
 // Helper for calculating total from items
 export function calculateExpenseTotal(items: Expense['items']): number {
