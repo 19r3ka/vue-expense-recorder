@@ -15,7 +15,17 @@ export type ReceiptImageMetadata = z.infer<typeof ReceiptImageMetadataSchema>
 
 // --- OCR Results ---
 
+export const ReceiptItemSchema = z.object({
+  description: z.string().min(1),
+  quantity: z.number().default(1),
+  unitPrice: z.number().optional(),
+  totalPrice: z.number()
+})
+
+export type ReceiptItem = z.infer<typeof ReceiptItemSchema>
+
 export const OCRResultSchema = z.object({
+  items: z.array(ReceiptItemSchema).optional(),
   amount: z.number().nonnegative().optional(),
   currency: z.string().length(3).optional(),
   date: z.string().datetime().optional(), // ISO date only

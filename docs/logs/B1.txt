@@ -1,0 +1,1 @@
+B1 targeted specs: currencyExponents, money, expense.v4, receipt.schema, v3ToV4 all pass
