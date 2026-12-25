@@ -7,6 +7,9 @@ import vue from '@vitejs/plugin-vue'
 import VueDevTools from 'vite-plugin-vue-devtools'
 import { VitePWA } from 'vite-plugin-pwa'
 
+const rawBase = process.env.VITE_BASE || '/'
+const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`
+
 const LOG_DIR = fileURLToPath(new URL('./logs', import.meta.url))
 const CLIENT_LOG = resolve(LOG_DIR, 'client.log')
 const MAX_BODY_BYTES = 16 * 1024
@@ -87,7 +90,7 @@ function clientLogPlugin(): Plugin {
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  base: '/vue-expense-recorder/', // Set base path to match repo name
+  base,
   server: {
     port: 4173,
     strictPort: true,
@@ -130,6 +133,8 @@ export default defineConfig({
         ]
       },
       manifest: {
+        start_url: base,
+        scope: base,
         name: 'Vue Expense Recorder',
         short_name: 'ExpenseRecorder',
         description: 'A PWA for recording expenses',
