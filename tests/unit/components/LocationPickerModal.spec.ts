@@ -185,4 +185,14 @@ describe('LocationPickerModal', () => {
     })
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
+
+  it('cancels without confirming or capturing GPS', async () => {
+    const wrapper = mountModal()
+    await wrapper.setProps({ isOpen: true })
+    await flushPromises()
+    const closeButton = wrapper.find('button[aria-label="Close map"]')
+    await closeButton.trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(wrapper.emitted('confirm')).toBeUndefined()
+  })
 })
