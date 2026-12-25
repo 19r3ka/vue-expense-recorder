@@ -1,17 +1,32 @@
 <script setup lang="ts">
 import { Wallet } from 'lucide-vue-next'
+import { computed } from 'vue'
+import { budgetStatus } from '@/utils/budgetStatus'
+
+const props = withDefaults(
+  defineProps<{ budgets?: Array<{ id: string; name: string; limit: number; spent: number }> }>(),
+  { budgets: () => [] }
+)
+const rows = computed(() =>
+  props.budgets.map((b) => ({
+    ...b,
+    status: budgetStatus(b.limit, b.spent),
+    percent: b.limit > 0 ? Math.min(100, Math.round((b.spent / b.limit) * 100)) : 0
+  }))
+)
 </script>
 
 <template>
-  <div class="p-8 flex flex-col items-center justify-center min-h-[60vh] text-center">
-    <div
-      class="h-20 w-20 bg-indigo-500/10 rounded-3xl flex items-center justify-center mb-6 border border-indigo-500/20"
-    >
-      <Wallet class="h-10 w-10 text-indigo-500" />
+  <div class="p-8 space-y-4">
+    <div class="flex items-center gap-2">
+      <Wallet class="h-8 w-8 text-indigo-500" />
+      <h1 class="text-2xl font-bold">Budget Planning</h1>
     </div>
-    <h1 class="text-2xl font-bold text-white mb-2">Budget Planning</h1>
-    <p class="text-slate-400 max-w-xs mx-auto">
-      Set limits and track your allowance for each category. Coming soon.
-    </p>
+    <p v-if="rows.length === 0">No budgets yet</p>
+    <div v-for="row in rows" :key="row.id" class="budget-row" :data-status="row.status">
+      <span>{{ row.name }}</span>
+      <span>{{ row.status }}</span>
+      <progress :value="row.percent" max="100" />
+    </div>
   </div>
 </template>
