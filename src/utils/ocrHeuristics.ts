@@ -199,3 +199,16 @@ export function parseOCRText(text: string): OCRResult {
 
   return result
 }
+
+import { CATEGORIES, type Category } from '@/data/categories'
+const VALID_OCR_CATEGORIES = new Set<string>(CATEGORIES)
+export function isValidOcrCategory(label: string): boolean {
+  return VALID_OCR_CATEGORIES.has(label)
+}
+export function applyOcrCategory(
+  userSelected: Category | null | undefined,
+  ocrLabel: string
+): Category | null {
+  if (userSelected) return userSelected
+  return isValidOcrCategory(ocrLabel) ? (ocrLabel as Category) : null
+}

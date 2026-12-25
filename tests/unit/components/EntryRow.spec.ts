@@ -23,4 +23,13 @@ describe('EntryRow', () => {
     expect(w.emitted('save')).toBeUndefined()
     expect(w.find('.error').exists()).toBe(true)
   })
+
+  it('applies suggestion only on tap', async () => {
+    const w = mount(EntryRow, { props: { date: '2026-01-15', suggestion: 'Food' } })
+    expect(w.find('.suggestion-chip').exists()).toBe(true)
+    await w.find('.suggestion-chip').trigger('click')
+    await w.find('input[aria-label="Amount"]').setValue('5')
+    await w.find('.add-row').trigger('click')
+    expect(w.emitted('save')![0][0]).toMatchObject({ category: 'Food' })
+  })
 })
