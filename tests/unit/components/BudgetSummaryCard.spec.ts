@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+vi.mock('@/composables/formatting/useFormattingProvider', () => ({
+  useFormatting: () => ({ formatCurrency: (v: number) => String(v) })
+}))
 import { mount } from '@vue/test-utils'
 import BudgetSummaryCard from '@/components/dashboard/BudgetSummaryCard.vue'
 const mountCard = (remaining: number, cap = 100) =>
