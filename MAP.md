@@ -1,366 +1,363 @@
 # MAP.md — vue-expense-recorder
 
-**Status:** v3. Path A is the only scheduled work. Paths B and C are not scheduled and must not be started. The owner merges every PR. Execution rules are in `PROTOCOL.md` (v3).
+**Status:** v4. Path A is closed (stack PRs #18–#25; A7 closure is verified by B0.1). Path B is the only scheduled work. Paths C and P8 are not scheduled. The owner merges. Execution rules are in `PROTOCOL.md` v4.
 
 ## 1. Goal
 
-A phone-first expense logger that works offline, records place and currency, syncs to a Pi over Tailscale, and backs up encrypted to Google Drive. Viewing and insights come after logging is reliable.
+A phone-first expense logger that works offline, records place and currency, syncs to a Pi over Tailscale, and backs up encrypted to Google Drive. Path B delivers the offline-first local product. Sync and backup are Path C.
 
 ## 2. Locked decisions
 
 1. The phone (PWA + IndexedDB) is the primary store and the only entry point. The laptop view is out of v1.
 2. Entry is end-of-day batch logging. Each row: amount, currency (last used), category, place, optional note.
 3. GPS is captured only if the entry is made within 5 minutes of the purchase. Otherwise no coordinates are stored.
-4. Places are shared named records. Entries reference a place and may override its label. Free-text places are allowed. A map pin is optional.
-5. Store `amount_original` and `currency`. Convert at compute time using a cached rate table keyed by (currency, date).
-6. Categories: one fixed list in one file (`src/data/categories.ts`). Suggestions can only return labels from that list. The user approves each one.
-7. Sync: append-only events. The phone pushes; the Pi is the replica. Conflicts: phone wins, and the losing version is kept in a conflicts table for later review.
-8. Backups: nightly Pi dump, encrypted with `rclone crypt`, uploaded to Google Drive. Monthly restore test. The phone exports JSON with a `schema_version`.
-9. Remove Firebase and VueFire. No hosted backend.
-10. Lint and format: ESLint 9 (flat config) and Prettier. Biome is rejected (see §7).
+4. Places are shared named records. Entries reference a place or carry a free-text label, never both.
+5. Store `amount_original` (integer minor units) and `currency`. Convert at compute time through the rate table.
+6. Categories: one fixed list in `src/data/categories.ts`. Suggestions return only labels from that list. The user approves each one.
+7. Sync (Path C): append-only events. The phone pushes; the Pi is the replica. Conflicts: phone wins; the losing version goes to a conflicts table.
+8. Backups (Path C): nightly Pi dump, `rclone crypt` to Google Drive.
+9. Firebase and VueFire are removed. No hosted backend.
+10. Lint and format: ESLint 9 flat config and Prettier. Biome is rejected.
 11. One plan (this file), one accountable owner who merges. Agents execute scheduled tasks and do not coordinate with each other.
-12. **Schema changes happen only in Path B1.** Path A characterizes the current v3 behavior and never bumps the Dexie version.
-13. **Default for anything ambiguous is no change.** A file is kept, a behavior is preserved, and a tool stays as it is until an owner decision in §10 says otherwise.
+12. **Schema changes happen only in B2** (Dexie v4), after the B1 pure contract is merged. No other phase touches the Dexie version.
+13. **Default for anything ambiguous is no change.** Unanswered questions use the value in §10.
+14. **Money is integer minor units in storage.** Floats are parsed from user input once, at the input boundary, and converted with `toMinor`. Stored and aggregated values are integers.
+15. **Rate convention:** `rate_micro` is the number of XOF minor units for one major unit of the foreign currency, times 10^6, as an integer.
+16. **Deletion is a tombstone** (`deleted_at`). Every read path filters tombstones; B8.3 guards this.
+17. **Categorization is deterministic and history-based.** No model-based suggestions. A tie returns no suggestion.
+18. **A missing rate throws `MissingRateError`.** No nearest-date or today's-rate fallback.
+19. **Export and import are atomic across expenses, places and rates.**
+20. **Owner touchpoints are fixed** to the list in §9.
 
-## 3. Assumptions (change any of these)
+## 3. Assumptions
 
-- Base currency is XOF (§10 D1).
-- The Pi stores data in SQLite.
-- Spec-kit folders `specs/001`–`010` stay as history. This file replaces them as the plan.
-- Feature 003 (granular ledger) is closed (decided in T0.4). Its remaining work is absorbed by P1 and P4.
-- The old dashboard and analytics are hidden behind a flag in P4 and removed in P8.
-- Path B and Path C are the consolidated-roadmap items. They are not scheduled.
+- Base currency is XOF.
+- The Pi stores data in SQLite (Path C).
+- Spec-kit folders `specs/001`–`010` stay as history.
+- Settings (`localStorage`) keep their current persistence in Path B. Moving them to Dexie is Path C.
+- Budgets are measured in base currency.
+- Migrated legacy rows get `category_source: 'legacy'`.
+- The old dashboard is kept, behind a visibility flag, not removed.
 
 ## 4. Current state
 
-Verified against the uploaded archive `vue-expense-recorder-main_20261224.zip` (2026-12-24). Items marked _(verify in A5)_ are re-checked by task A5.
+- **Path A:** stack PRs #18 (A0), #19 (baseline fix), #20 (A1), #21 (A2), #22 (A3), #23 (A4, HUMAN OCR check pending), #24 (A5), #25 (A6). A7 closure is pending at the time of writing. B0.1 verifies that A7 is merged.
+- **Dexie:** v1–v3 in code. No v4 yet.
+- **Money:** `amount` is a float. No places or rates store exists.
+- **OCR:** `useOCR.ts` calls `createWorker('eng')` with no path options, so tesseract.js uses its CDN defaults. This is fixed in F1 before batch logging (B5) relies on OCR.
+- **Baseline at A0:** type-check exit 2 (one template error, fixed in #19); vitest 27 files / 144 tests pass; lint 7 problems; format:check exit 2. A2 and A7 record the current values.
 
-**Dependencies (`package.json`)**
-
-- Firebase and VueFire: absent from `package.json` and `src`. Removed (T0.2); `grep -rn -i "firebase\|vuefire" package.json src` prints nothing (verified 2026-12-24).
-- Vuetify: not a dependency. `src/config/vuetify.ts` is an empty file (0 bytes).
-- `uuid`: absent from `package.json`. `crypto.randomUUID()` is used.
-- `zod` `^4.6.7`, `vue` `^3.5.48`, `vue-i18n` `^11.5.2`, `vite-plugin-pwa` `^2.0.0`, `eslint` `^9.39.5` (flat config `eslint.config.mjs` present, `.eslintrc.cjs` absent).
-- `vite` `^5.1.6`. Upgrade is deferred (§6, Deferred).
-- `dexie` `^4.2.1`. Schema work is B1.
-- `tailwindcss`, `tailwindcss-animate`, `autoprefixer`, `postcss`, `@tailwindcss/postcss` are in `devDependencies` (T0.15).
-- `radix-vue` and `reka-ui` remain in production dependencies and pull `defu` and `nanoid` into the production tree (deferred follow-up, §6).
-
-**Hooks and scripts**
-
-- `.husky/pre-commit` runs `lint-staged`. The post-commit hook runs `vitest --coverage` and `jscpd` _(verify in A6.1)_. The vitest coverage threshold is 80%, and coverage is below it, so the post-commit run exits 1 after the commit is already created.
-- `npm run test:unit` is `vitest`. Without `run` it starts watch mode, so agents must use `npx vitest run`.
-- `npm run lint` is `eslint . --max-warnings 0` (check only). `npm run format:check` is `prettier --check .`.
-
-**Deployment**
-
-- `deploy/expense-tracker-dev.service` runs Vite with `--host 0.0.0.0`, which listens on every interface.
-
-**Data and storage**
-
-- Dexie declares versions 1–3. No upgrade functions exist. Legacy records are repaired at read time by `sanitizeExpense` in `src/stores/expenses.ts`, which also fabricates line items.
-- `ExpenseSchema` uses a float `amount`, a datetime `date`, a `userId`, and required `items`. This does not match the §5 target.
-- The category enum is derived from `CATEGORIES` in `src/data/categories.ts` _(verify in A3.1)_.
-- Settings (first run, default currency, last location) use `localStorage`, not Dexie.
-
-**OCR and PWA**
-
-- `public/tesseract/` holds the OCR assets (about 45 MB including relaxed-SIMD variants). Precache size is not yet measured (A4.3).
-
-**Tests**
-
-- Measured 2026-12-24 with `npx vitest run`: 27 test files, 144 tests, all passing. The v2 figure "87 tests across 14 files" is stale.
-
-**Audit history (`docs/audit/2026-12-19-audit.json`)**
-
-- 29 findings at the time of the audit. Reachability and dispositions are in `docs/audit.md`. Firebase, zod, vue, vue-i18n, and build-chain findings were handled by T0.2, T0.14, T0.14b, and T0.15.
-
-**Not verified in this revision:** the Node version pinned by the CI deploy workflow (MAP §10 D9).
-
-## 5. Data model (target, schema v4)
-
-Target only. Implemented in B1, not in Path A.
+## 5. Data model (v4, canonical)
 
 ```ts
 type Expense = {
-  id: string // uuid, generated on device
-  version: number // increments on each edit
-  created_at: string // ISO, when entered
-  updated_at: string
-  deleted_at: string | null // soft delete; syncs as a tombstone
-  occurred_on: string // YYYY-MM-DD
-  amount_original: number // minor units (integer)
+  id: string // UUID, generated on device
+  version: number // starts at 1; +1 on each edit
+  created_at: string // ISO 8601
+  updated_at: string // ISO 8601
+  deleted_at: string | null // tombstone
+  occurred_on: string // YYYY-MM-DD, local calendar date
+  amount_original: number // integer, minor units of `currency`
   currency: string // ISO 4217
-  category: Category // from the CATEGORIES constant
-  category_source: 'manual' | 'rule' | 'model' | 'legacy'
+  category: Category // from CATEGORIES
+  category_source: 'manual' | 'rule' | 'ocr' | 'legacy'
   place_id: string | null
-  place_label_override: string | null
-  location: { lat: number; lng: number; source: 'gps' | 'pin' | 'legacy' } | null
+  place_label_override: string | null // used only when place_id is null
+  location: { lat: number; lng: number } | null // set only inside the GPS window
   note: string | null
-  items?: LineItem[] // optional
+  items?: LineItem[] // optional; never fabricated during parsing
 }
+
 type Place = {
   id: string
   name: string
   lat: number | null
   lng: number | null
-  radius_m: number
+  radius_m: number // 50 for clustered places
   updated_at: string
   deleted_at: string | null
 }
+
 type Rate = {
-  currency: string
-  date: string
-  rate_to_base: number
-  source: string
-  fetched_at: string
+  currency: string // ISO 4217, not the base currency
+  date: string // YYYY-MM-DD
+  rate_micro: number // integer; XOF minor units per 1 major unit × 10^6
+  updated_at: string
 }
 ```
 
+Removed from v3 design: `source` on rates (manual only in Path B), `version` on places, and model-based category sources.
+
 ## 6. Tasks
 
-Only the phases below may be started, in order. Each phase is one PR. Inside a phase, each task is one commit, and the commit message starts with the task ID. The phase is done when every checkbox is ticked and the phase VERIFY passes (PROTOCOL §2, §3).
+Only phases in this section may be started, in the order shown. Each phase is one branch and one PR. Each task is one commit, with its ID at the start of the message.
 
 **Gate types**
 
-- **AUTO:** the agent runs the phase to completion without stopping.
-- **HUMAN:** the PR is opened and the owner performs a named check before merging. The agent does not wait for it and starts the next phase on top of this one.
+- **AUTO:** the agent runs the phase to completion.
+- **HM (human at merge):** the agent writes `docs/device-checks/<ID>.md` with exact steps and expected values. The PR is opened marked `HM: <ID>`. The agent continues to the next phase without waiting. The owner runs the check and records the result in the PR before merging.
 
-### PR-00 — Plan amendment (owner merges first)
+### Path A — closed
 
-- [x] Replace `MAP.md` and `PROTOCOL.md` with v3 from this change. Done: PR #17 merged to `main`; decisions D1–D3 and D5–D9 answered 2026-12-24, D4 still pending a concrete IP (A6.2–A6.4).
-  - _Done when:_ both files merged to `main`, and §10 decisions D2–D9 are answered (D4 may be answered later; see A6).
-  - _Gate:_ owner merge.
+Phase status is recorded in the PR stack. The detailed Path A checklist is in the v3 history of this file.
 
-### Path A — Stabilize & clean up
+| Phase        | PR      | Status                     |
+| ------------ | ------- | -------------------------- |
+| A0 baseline  | #18     | merged or in stack         |
+| baseline fix | #19     | in stack                   |
+| A1–A6        | #20–#25 | in stack; A4 HM pending    |
+| A7 closure   | —       | pending (verified by B0.1) |
 
-Phases are stacked. Each phase branch starts from the previous phase branch, not `main`. The owner merges the stack in order (PROTOCOL §5.7).
+### PR-00 — Plan v4 (owner merges first)
 
-#### A0 — Baseline (PR: `docs: Path A baseline`, branch `cleanup/a0-baseline`)
+Branch `docs/b00-plan-v4`. Replaces this file and `PROTOCOL.md`.
 
-Gate: AUTO. No application code changes.
+- [ ] **PR-00** Both files merged to `main`.
+  - _Done when:_ `grep -n "Status:\*\* v4" MAP.md` matches, and `grep -n "Protocol.*v4" PROTOCOL.md` matches.
 
-- [x] **A0.1** Create branch from `main`. Confirm the working tree is clean and record the remote (done, PR #18).
-  - _Done when:_ `git status --porcelain` prints nothing; the remote URL is in the PR body.
-- [x] **A0.2** Install with `npm ci --ignore-scripts`, then run `npx husky` to install hooks (done, PR #18).
-  - _Done when:_ exit 0; `node_modules/` exists; `git config core.hooksPath` points at `.husky`.
-- [x] **A0.3** Record the baseline in `docs/decisions-a.md` under "Baseline": actual exit codes and counts for `npm run type-check`, `npx vitest run`, `npm run build`, `npm run lint`, `npm run format:check` (done, PR #18; baseline fix PR #19).
-  - _Done when:_ the table has five rows with real results. Documented counts (11 lint, 3 format) are replaced by measured counts.
-- [x] **A0.4** Run `npx knip --reporter compact > docs/knip-a.txt`. Record the knip version used. Do not add knip as a dependency (D9) (done, PR #18).
-  - _Done when:_ `docs/knip-a.txt` is committed, and the PR changes no other tracked file.
+### B0 — Verify and record (`docs/b0-verify`, AUTO)
 
-_Phase VERIFY:_ `git diff --stat main` lists only files under `docs/`.
+- [ ] **B0.1** Confirm Path A closure. Run `git log main --oneline | head -20` and check that A7 is merged.
+  - _Done when:_ the closure commit is on `main`. If it is not, **STOP** (PROTOCOL §5.5).
+- [ ] **B0.2** Create `docs/decisions-b.md` with BD1–BD12 from §10, marked locked.
+  - _Done when:_ the file has 12 rows, each with a value.
+- [ ] **B0.3** Record the Gate B baseline in `docs/decisions-b.md`: `npm run type-check`, `npx vitest run`, `npm run build`, with exit codes.
+  - _Done when:_ all three exit 0. If any fails, **STOP**.
 
-#### A1 — Dead code (PR: `chore: Path A dead code`, branch `cleanup/a1-dead-code`)
+### F1 — OCR local assets (`fix/ocr-local-assets`, AUTO, checked in H2)
 
-Gate: AUTO. Default for every file is KEEP. A file is deleted only if this list says so (D2 for `useErrorHandling.ts`).
+- [ ] **F1.1** Read `src/composables/useOCR.ts`. Record the current `createWorker` call and its line numbers in `docs/decisions-b.md`.
+  - _Done when:_ recorded.
+- [ ] **F1.2** List `public/tesseract/` with `ls`. Configure `createWorker` with explicit same-origin `workerPath`, `corePath`, and `langPath` that point at the files found there. Use the exact file names on disk.
+  - _Done when:_ `grep -n "workerPath\|corePath\|langPath" src/composables/useOCR.ts` shows all three; `npm run build` exits 0. If a required file is missing from `public/tesseract/`, **STOP** and report the missing name.
+- [ ] **F1.3** Add `tests/unit/composables/useOCR.spec.ts`. Mock `tesseract.js` and assert that the three paths are local and same-origin.
+  - _Done when:_ `npx vitest run tests/unit/composables/useOCR.spec.ts` exits 0.
+- [ ] **F1.4** After `npm run build`, confirm the Tesseract files are in `dist/`.
+  - _Done when:_ `ls dist/tesseract` lists the same file names as `public/tesseract`.
 
-- [x] **A1.1** Classify and record keep/delete for `ExpensesList.vue` (keep, B3), `BudgetSummaryCard.vue` (keep, B4), `useGeolocationMap.ts` (keep, B6) (done, PR #20).
-  - _Done when:_ three lines in `docs/decisions-a.md`.
-- [x] **A1.2** Delete `src/config/vuetify.ts` (done, PR #20).
-  - _Done when:_ the file is gone; `npm run type-check` and `npm run build` exit 0.
-- [x] **A1.3** Delete `dashboard/StatCard.vue`, `ScroogeGradeCard.vue`, `HealthScoreCard.vue`, `CategoryBreakdown.vue` (done, PR #20).
-  - _Done when:_ `grep -rn "<Name>" src` returns no consumer for each; type-check and build exit 0.
-- [x] **A1.4** Delete `map/MapMarker.vue` and `ui/ImagePreviewModal.vue` (done, PR #20).
-  - _Done when:_ no consumer in `src`; type-check and build exit 0.
-- [x] **A1.5** Delete `composables/useDateTimeFunctions.ts`, `useHealthCorrelation.ts`, `useScroogeIndex.ts` (done, PR #20).
-  - _Done when:_ no consumer in `src`; type-check, `npx vitest run`, and build exit 0.
-- [x] **A1.6** `composables/useErrorHandling.ts`: keep unless D2 says delete. Record the decision and the two TODOs in `docs/decisions-a.md` (done, PR #20).
-  - _Done when:_ the decision line exists.
+_Phase VERIFY:_ type-check, `npx vitest run`, build. Human check: **H2** (B5.10).
 
-_Phase VERIFY:_ type-check, `npx vitest run`, build.
+### B1 — Pure data foundation (`feat/b1-pure-data`, AUTO)
 
-#### A2 — Lint, types, format (PR: `chore: Path A lint and types`, branch `cleanup/a2-lint-types-format`)
+No runtime module imports the new files except tests.
 
-Gate: AUTO. No behavior change. Existing test assertions are not edited (PROTOCOL §4).
-
-- [x] **A2.1** Replace every `@ts-ignore` in `src/` and `tests/` with a typed fix or `@ts-expect-error` plus a one-line reason (done, PR #21).
-  - _Done when:_ `grep -rn "@ts-ignore" src tests` prints nothing; type-check exits 0.
-- [x] **A2.2** Replace the two `: any` / `as any` usages with real types (done, PR #21).
-  - _Done when:_ `grep -rn ": any\|as any" src` prints nothing; type-check exits 0.
-- [x] **A2.3** Fix lint, one commit per file, in this order: `TransactionItem.vue`, `ExpenseMapCluster.vue`, `LocationPickerModal.vue`, `ExpenseFormNew.vue`, `SetupModal.vue`, `DashboardView.vue`. Remove unused imports and locals only (done, PR #21).
-  - _Done when:_ `npx eslint <file> --max-warnings 0` exits 0 for each file.
-- [x] **A2.4** Fix the Prettier parse problem in `tests/unit/utils/stringUtils.spec.ts` (done, PR #21).
-  - _Done when:_ `npx prettier --check tests/unit/utils/stringUtils.spec.ts` exits 0.
-- [x] **A2.5** Format every file `prettier --check .` reports, including `index.html` and `.prettierrc.json` if flagged (done, PR #21).
-  - _Done when:_ `npm run format:check` exits 0.
-- [x] **A2.6** Clear the remaining lint problems (T0.6a) (done, PR #21).
-  - _Done when:_ `npm run lint` exits 0.
-
-_Phase VERIFY:_ type-check, `npx vitest run`, build, lint, format:check.
-
-#### A3 — Data characterization (PR: `test: Path A data characterization`, branch `cleanup/a3-data-characterization`)
-
-Gate: AUTO. No schema change, no Dexie version bump, no change to legacy data semantics.
-
-- [x] **A3.1** Verify one authoritative category list: `grep -rn "'Food'" src` matches only `src/data/categories.ts`, and `schemas/expense.schema.ts` derives from `CATEGORIES`. Record the evidence (done, PR #22).
-  - _Done when:_ the evidence is in `docs/decisions-a.md`. No schema rewrite is made unless a second list is found and removed.
-- [x] **A3.2** Export `DEFAULT_CATEGORY = 'Other'` from `src/data/categories.ts`. Use it in `src/stores/expenses.ts` (done, PR #22).
-  - _Done when:_ `grep -n "'Other'" src/stores/expenses.ts` prints nothing; `npx vitest run` exits 0.
-- [x] **A3.3** Record that the `'Other'` in `src/stores/analytics.ts` is a chart bucket label and is kept (done, PR #22).
-  - _Done when:_ the decision line exists.
-- [x] **A3.4** Move `sanitizeExpense` from `src/stores/expenses.ts` to `src/utils/sanitizeExpense.ts` and re-import it. The function body is byte-identical to the original (done, PR #22).
-  - _Done when:_ type-check, `npx vitest run`, and build exit 0; a diff of the body shows no change.
-- [x] **A3.5** Add `tests/fixtures/legacy-expenses.json` (three records: valid, legacy with items, legacy without items) and `tests/unit/utils/sanitizeExpense.spec.ts`. Assert the current output (done, PR #22).
-  - _Done when:_ `npx vitest run tests/unit/utils/sanitizeExpense.spec.ts` exits 0 on unchanged logic.
-- [x] **A3.6** Add a comment above the fabrication branch in `sanitizeExpense.ts`. It states that line items are fabricated and points to B1 (done, PR #22).
-  - _Done when:_ the comment exists and A3.5 still passes.
-- [x] **A3.7** Record the current Dexie v3 structure (stores, indexes, declared versions, absence of upgrade functions) in `docs/decisions-a.md` (done, PR #22).
-  - _Done when:_ the snapshot is recorded; `grep -n "version(" src/db/dexie.ts` output matches the snapshot.
+- [ ] **B1.1** Create `src/data/currencyExponents.ts` with an ISO 4217 exponent for every currency in `src/data/currencies.ts` (XOF 0, EUR 2, USD 2, and the rest). Export `exponentOf(code)`, which throws on unknown codes.
+  - _Done when:_ a unit test passes for every code in `currencies.ts`, and rejects `"ZZZ"`.
+- [ ] **B1.2** Create `src/utils/money.ts` with `toMinor(amount, currency)` and `fromMinor(minor, currency)`. Reject non-finite input, unknown currency, and non-integer minor values. Use `Math.round(amount × 10^exp)`.
+  - _Done when:_ `npx vitest run tests/unit/utils/money.spec.ts` exits 0 and covers 1234.50 EUR → 123450, 1500 XOF → 1500, round trips, and each rejection.
+- [ ] **B1.3** Create `src/schemas/expense.v4.schema.ts` matching §5. Do not import it anywhere in runtime code.
+  - _Done when:_ a schema test accepts a valid record and rejects a float `amount_original`, a 2-letter currency, a non-date `occurred_on`, and an unknown category.
+- [ ] **B1.4** Create `src/schemas/receipt.schema.ts`. `items` is optional, and parsing never creates items.
+  - _Done when:_ tests cover with items, without items, and an invalid item.
+- [ ] **B1.5** Create `src/db/migrations/v3ToV4.ts` with pure `migrateExpenseV3(record)`. Apply: missing currency → XOF (BD5); label-only location → `place_id: null` and the label in `place_label_override` (BD3); date with time → date part only (BD4); `category_source: 'legacy'`.
+  - _Done when:_ every record in `tests/fixtures/legacy-expenses.json` maps to output that passes the B1.3 schema.
+- [ ] **B1.6** Add `tests/unit/db/v3ToV4.spec.ts`, asserting each field for: valid, legacy with items, legacy without items, missing currency, label-only location, and timestamped date.
+  - _Done when:_ `npx vitest run tests/unit/db/v3ToV4.spec.ts` exits 0, and `git diff -- tests/fixtures` is empty.
+- [ ] **B1.7** Create `docs/category-map-legacy.csv` with the columns `legacy_value,count,proposed_category,approved`. Leave `approved` blank. Do not apply the mapping.
+  - _Done when:_ every distinct legacy category in the fixture has a row, and `grep -rn "category-map-legacy" src` prints nothing.
 
 _Phase VERIFY:_ type-check, `npx vitest run`, build.
 
-#### A4 — OCR and PWA precache (PR: `chore: Path A OCR precache`, branch `cleanup/a4-ocr-pwa`)
+### B2 — Runtime schema v4 and backup (`feat/b2-runtime-schema-backup`, AUTO, HM H1)
 
-Gate: **HUMAN at merge.** Required check: offline OCR smoke test on one Android or iOS device (A4.5). The PR stays open until the owner records the result.
+The only phase that changes the Dexie version.
 
-- [x] **A4.1** Read `src/composables/useOCR.ts`. Record in `docs/decisions-a.md` the `createWorker` options (or their absence), the `corePath`, `langPath`, and worker location, and whether assets come from `public/tesseract` or a CDN. Include line numbers (done, PR #23).
-  - _Done when:_ the finding is recorded with line numbers.
-- [x] **A4.2** Read the `VitePWA` workbox block in `vite.config.ts`. Record every `additionalManifestEntries` and `globPatterns` entry that matches `tesseract` or `public/` (done, PR #23).
-  - _Done when:_ the list is recorded.
-- [x] **A4.3** Run `npm run build`. From `dist/`, count the precache entries, sum their sizes, and sum the Tesseract share. Record the numbers. Do not reuse the old 58 / 46.5 MiB figure (done, PR #23).
-  - _Done when:_ the numbers are in `docs/decisions-a.md`.
-- [x] **A4.4** Only if D3 = approve: add the narrowest `globIgnores` for the Tesseract bulk assets. If D3 = defer, skip and record "skipped per D3" (done, PR #23).
-  - _Done when (if approved):_ build exits 0; the new precache list has no `tesseract` entries; a before/after diff of the precache list shows no other application asset removed.
-- [x] **A4.5** Automated: add a worker-initialization test if the existing test setup supports it. If it does not, record "not feasible" with the reason. Human: fresh load, go offline, capture a receipt, confirm OCR text appears. Record device, OS, and result in the PR (done, PR #23).
-  - _Done when:_ the device result is recorded. A failed result blocks the merge.
+- [ ] **B2.1** In `src/db/dexie.ts`, keep v1–v3 unchanged. Add `version(4)` with `expenses` (indexes `occurred_on`, `deleted_at`, `category`), `places`, and `rates`. Its upgrade calls `migrateExpenseV3`.
+  - _Done when:_ `grep -n "version(" src/db/dexie.ts` lists 1–4; `git diff` shows no change inside the v1–v3 blocks; type-check exits 0.
+- [ ] **B2.2** Add `toView(expenseV4)` to `src/stores/expenses.ts`, using `fromMinor`.
+  - _Done when:_ tests cover XOF, EUR and USD; `git diff --stat` shows no `.vue` file changed.
+- [ ] **B2.3** `createExpense` writes a v4 record: UUID, `amount_original` via `toMinor`, currency, `version: 1`, `created_at`, `updated_at`, `occurred_on`. If there are no items, create one default item (T1.2).
+  - _Done when:_ a store test asserts the persisted shape.
+- [ ] **B2.4** Editing increments `version` and sets `updated_at`, and leaves other fields unchanged.
+  - _Done when:_ a test shows version 1 → 2.
+- [ ] **B2.5** `deleteExpense` sets `deleted_at`. Ordinary selectors filter tombstones. The raw table keeps the row.
+  - _Done when:_ a test confirms the row is excluded from selectors and still in Dexie; `grep -rn "db.expenses" src` shows every call either filtering `deleted_at` or justified in the PR.
+- [ ] **B2.6** OCR draft confirmation in `src/stores/drafts.ts` converts to minor units and does not create a duplicate default item.
+  - _Done when:_ a test shows a 12.50 EUR draft stored as 1250.
+- [ ] **B2.7** `src/db/seed.ts` writes v4 records.
+  - _Done when:_ every seeded record passes the B1.3 schema.
+- [ ] **B2.8** Create `src/utils/exportImport.ts` with `exportAll(now?)`. Output: `{ schema_version: 4, exported_at, expenses, places, rates }`, including tombstones. `now` is injectable.
+  - _Done when:_ two exports of the same data with the same injected time are byte-identical.
+- [ ] **B2.9** Add `importAll(json)`. Reject `schema_version > 4`. Validate every row. Write expenses, places and rates in one transaction. Skip identical IDs. Report conflicting IDs without overwriting. Any invalid row rejects the whole import.
+  - _Done when:_ tests cover valid import, duplicates, conflicts, future version, malformed row, injected failure with no partial writes, and export → import → export byte-identical.
+- [ ] **B2.10** Add Export and Import controls to `src/views/SettingsView.vue`, with success and failure messages.
+  - _Done when:_ component tests cover both paths; `npm run build` exits 0.
+- [ ] **B2.11** Money invariant test: every persisted monetary field across the v4 writers is an integer.
+  - _Done when:_ `npx vitest run tests/unit/db/money-invariant.spec.ts` exits 0.
+- [ ] **B2.12** HM: write `docs/device-checks/H1.md` (see §9, item 3).
+  - _Done when:_ the file is committed.
 
-_Phase VERIFY:_ build, `npx vitest run`, and the A4.5 device result.
+_Phase VERIFY:_ type-check, `npx vitest run`, build. Human check: **H1**.
 
-#### A5 — Documentation reconciliation (PR: `docs: Path A reconciliation`, branch `cleanup/a5-docs`)
+### B3 — Places (`feat/b3-places`, AUTO)
 
-Gate: AUTO. Documentation states verified facts only. Planned facts are not written as current facts.
+- [ ] **B3.1** Create `src/stores/places.ts` with `createPlace`, `renamePlace`, `deletePlace` (soft), `listPlaces` (excludes tombstones).
+  - _Done when:_ tests cover create, rename, delete, and exclusion.
+- [ ] **B3.2** Create `src/utils/clusterPlaces.ts` with pure `clusterPoints(points, 50)` using Haversine distance. Add `tests/fixtures/places-20.json`.
+  - _Done when:_ the 20-point fixture gives the expected clusters and centers, and boundary tests at 49.9 m and 50.1 m pass.
+- [ ] **B3.3** Create `src/utils/gpsWindow.ts` with `shouldCaptureGps(occurredAtIso, nowIso)`. True only when 0 ≤ now − occurred < 5 min.
+  - _Done when:_ tests show 4:59 → true, 5:00 → false, future → false, invalid date → false.
+- [ ] **B3.4** Create `src/utils/resolvePlaceSelection.ts`. Returns exactly one of `{ place_id }` or `{ place_label_override }`. Empty input throws.
+  - _Done when:_ tests cover chip selection, free text, empty, and an invalid selection.
+- [ ] **B3.5** Create `src/components/map/PlacePicker.vue` with frequent-place chips, free text, and an optional pin. It emits only the B3.4 result.
+  - _Done when:_ component tests cover chip, text, and empty input.
+- [ ] **B3.6** Integrate `PlacePicker` into `src/components/map/LocationPickerModal.vue` and `src/components/ExpenseFormNew.vue`. Cancelling triggers no GPS capture.
+  - _Done when:_ component tests pass, including the cancel case; existing tests pass unchanged.
 
-- [x] **A5.1** Check the Firebase claim: `grep -rn -i "firebase\|vuefire" package.json src` prints nothing. Update MAP §4 to match (done, PR #24).
-  - _Done when:_ grep prints nothing; MAP §4 contains no sentence saying Firebase is installed.
-- [x] **A5.2** Check the statuses in MAP §6 against the repository. Run `ls AGENTS.md`. If absent, remove the references to it (done, PR #24).
-  - _Done when:_ no status in MAP §6 contradicts the repository, and no reference to a missing file remains. Do not create `AGENTS.md`.
-- [x] **A5.3** Measure the test count with `npx vitest run` and record the file and test counts in MAP §4 (done, PR #24).
-  - _Done when:_ MAP §4 uses the measured numbers.
-- [x] **A5.4** For every `npm run <x>` in `README.md`, confirm `<x>` exists in `package.json` (done, PR #24).
-  - _Done when:_ every referenced script exists, or the README line is corrected.
-- [x] **A5.5** Compare every row of the PROTOCOL §1 table with `package.json` (done, PR #24).
-  - _Done when:_ each row matches, or is corrected.
-- [x] **A5.6** Update `docs/versions.md` and `docs/lint-baseline.md` with the A0.3 and A2.6 measurements, with a date (done, PR #24).
-  - _Done when:_ the numbers match the A0.3 and A2.6 results.
+_Phase VERIFY:_ type-check, `npx vitest run`, build.
 
-_Phase VERIFY:_ `npm run format:check`.
+### B4 — FX and analytics (`feat/b4-fx-analytics`, AUTO)
 
-#### A6 — Hooks and dev-server exposure (PR: `chore: Path A hooks and dev server`, branch `cleanup/a6-hooks-service`)
+- [ ] **B4.1** Create `src/stores/rates.ts`: upsert by (currency, date), exact-date lookup, and status `ok` or `missing`.
+  - _Done when:_ tests cover create, edit, exact lookup, and missing.
+- [ ] **B4.2** Create `src/utils/fx.ts` with `toBase(amountMinor, currency, date, rates)`. Same currency returns the input unchanged. Otherwise: `baseMinor = roundHalfAwayFromZero(amountMinor × rate_micro / (10^exp × 10^6))`, computed with BigInt. No fallback. Missing rate throws `MissingRateError`.
+  - _Done when:_ tests cover same currency, a hit, a miss, half-unit rounding both ways, and no fallback to a nearby date.
+- [ ] **B4.3** Create `src/utils/groupByDay.ts`. Stable order. Does not mutate its input.
+  - _Done when:_ a 1,000-record fixture gives the expected groups and the input is unchanged.
+- [ ] **B4.4** Create `src/utils/monthTotals.ts`, using `toBase` and excluding tombstones.
+  - _Done when:_ hand-computed fixtures for XOF, EUR and USD match, and a missing rate throws.
+- [ ] **B4.5** Update `src/utils/math/analytics.ts`, `src/utils/math/scroogeAggregator.ts`, and `src/stores/analytics.ts` so all money uses minor units and `toBase`.
+  - _Done when:_ tests cover multi-currency totals, category aggregation, tombstone exclusion, and missing-rate propagation.
+- [ ] **B4.6** Create `src/views/RecentView.vue`: grouped by day, month filter, base-currency totals, and empty state.
+  - _Done when:_ component tests cover normal, empty, and filtered states.
+- [ ] **B4.7** On `MissingRateError`, show an "Add rate" prompt that opens rate entry.
+  - _Done when:_ a component test shows the prompt and the entry flow.
+- [ ] **B4.8** Register the RecentView route in `src/router/index.ts`.
+  - _Done when:_ a router test resolves the route.
 
-Gate: **HUMAN at merge** (A6.4, Pi listener check). Requires D4 to be answered. If D4 is unanswered, the agent completes A6.1 only, records "A6.2–A6.4 blocked on D4", and stops. Phases A0–A5 are already complete on their branches.
+_Phase VERIFY:_ type-check, `npx vitest run`, build.
 
-- [x] **A6.1** Move `npx vitest run` and `npx jscpd` out of `.husky/post-commit` into `.husky/pre-push` (per D5 and D6). Post-commit keeps only what D5 allows (done, PR #25).
-  - _Done when:_ `grep -n "vitest\|jscpd" .husky/post-commit` prints nothing; `sh .husky/pre-push` exits 0 when run manually; a test commit runs no test or jscpd step.
-- [x] **A6.2** Read the D4 answer and record it in MAP §10 (done, PR #25).
-  - _Done when:_ the bind address is recorded.
-- [x] **A6.3** Set `--host` in `deploy/expense-tracker-dev.service` to the D4 value (done, PR #25).
-  - _Done when:_ `grep -n "host" deploy/expense-tracker-dev.service` shows the D4 value and no `0.0.0.0`. If `systemd-analyze` is available, `systemd-analyze verify deploy/expense-tracker-dev.service` exits 0; otherwise record "not run".
-- [x] **A6.4** Owner, on the Pi: `sudo systemctl daemon-reload && sudo systemctl restart expense-tracker-dev.service && ss -ltn | grep 5173`. Paste the output in the PR (done, PR #25).
-  - _Done when:_ the listener is bound only to the D4 address. Gate: owner check before merge.
+### B5 — Batch logging (`feat/b5-batch-logging`, AUTO, HM H2)
 
-_Phase VERIFY:_ `sh .husky/pre-push`, format:check.
+- [ ] **B5.1** Add batch helpers to `src/stores/drafts.ts`: multiple unsaved rows, local-date normalization, OCR prefill, and persistence across reload.
+  - _Done when:_ tests cover persistence, day boundaries under a fixed `TZ`, and OCR prefill without losing rows.
+- [ ] **B5.2** Create `src/components/batch/EntryRow.vue`: amount (`inputmode="decimal"`), currency, category chips, PlacePicker, note. Parse the amount string and call `toMinor` here, once.
+  - _Done when:_ component tests cover input, validation, and emitted v4-compatible data.
+- [ ] **B5.3** Add Add & Next to `src/components/ExpenseFormNew.vue`. Unsaved rows stay intact between additions.
+  - _Done when:_ a test adds three rows in one session and keeps all three.
+- [ ] **B5.4** Create `src/views/LogDayView.vue`: date defaults to today, multiple rows, one Save. Register the route.
+  - _Done when:_ router and component tests pass.
+- [ ] **B5.5** Add `saveBatch(rows, date)` in one Dexie transaction.
+  - _Done when:_ five rows save; an injected failure leaves zero rows.
+- [ ] **B5.6** In `saveBatch`, call `shouldCaptureGps` per row and store `location` only when it returns true.
+  - _Done when:_ a test confirms only eligible rows carry coordinates.
+- [ ] **B5.7** Pending counter (BD9): number of expenses created since the last successful export. Export success resets it. Export failure does not.
+  - _Done when:_ tests cover increment, reset, and failure preservation.
+- [ ] **B5.8** Add a Log Day link to navigation.
+  - _Done when:_ build exits 0.
+- [ ] **B5.9** Editing in `src/components/ExpensesList.vue` and `src/components/ledger/ExpenseEditDrawer.vue` persists v4 fields. Delete creates a tombstone.
+  - _Done when:_ store and component tests pass.
+- [ ] **B5.10** HM: write `docs/device-checks/H2.md` (see §9, item 3). It covers batch saving offline, reopening the app, the pending counter, OCR offline through F1, and the tap count.
+  - _Done when:_ the file is committed.
 
-#### A7 — Closure (PR: `docs: Path A closure`, branch `cleanup/a7-closure`)
+_Phase VERIFY:_ type-check, `npx vitest run`, build. Human check: **H2**.
 
-Gate: AUTO, then owner merges the whole stack.
+### B6 — Budgets (`feat/b6-budgets`, AUTO)
 
-- [x] **A7.1** Run the five-command gate: `npm run type-check && npx vitest run && npm run build && npm run lint && npm run format:check` (done, PR #26).
+- [ ] **B6.1** Characterize `src/stores/budgets.ts` and `src/components/dashboard/BudgetSummaryCard.vue`. Record current behavior in `docs/decisions-b.md`.
+  - _Done when:_ the notes are recorded.
+- [ ] **B6.2** Create `src/utils/budgetStatus.ts` with `budgetStatus(budgetMinor, spentMinor)`: `ok` below 80%, `warn` from 80% to below 100%, `over` at 100% or more. A zero or negative budget returns `invalid`.
+  - _Done when:_ tests cover 79%, 80%, 100%, 120%, zero, and negative.
+- [ ] **B6.3** `src/stores/budgets.ts` takes spent amounts from `monthTotals` in XOF, excluding tombstones.
+  - _Done when:_ tests cover under, warn, over, a deleted expense, and a foreign-currency expense.
+- [ ] **B6.4** `BudgetSummaryCard.vue` uses `budgetStatus`.
+  - _Done when:_ component tests cover all statuses and an empty budget.
+- [ ] **B6.5** `src/views/BudgetView.vue` shows threshold status and progress.
+  - _Done when:_ component tests pass.
+- [ ] **B6.6** Add the alert keys to the English and French locale files.
+  - _Done when:_ a test confirms both locales have the same key set.
+
+_Phase VERIFY:_ type-check, `npx vitest run`, build.
+
+### B7 — Deterministic suggestions (`feat/b7-suggestions`, AUTO)
+
+- [ ] **B7.1** Create `src/utils/suggestCategory.ts` with `suggestCategory(key, history)`. Returns the most frequent valid category for the key, or `null` when there is no match or the top two are tied.
+  - _Done when:_ tests cover match, no match, tie, and an invalid historical category.
+- [ ] **B7.2** Update `src/composables/useAutoCategorization.ts` to build the history lookup, constrained to `CATEGORIES`.
+  - _Done when:_ tests cover ranking and invalid-label rejection.
+- [ ] **B7.3** Add `tests/eval/suggestions.spec.ts`. It evaluates on the legacy fixture only, with no network, and writes `docs/suggestions.md` with precision, sample size, and method.
+  - _Done when:_ the file contains the figures from the run. The figure is not presented as a forecast.
+- [ ] **B7.4** Set `category_source`: accepting a suggestion → `rule`; accepting an OCR category → `ocr`; any manual change → `manual`.
+  - _Done when:_ tests cover manual entry, accept, reject, and a later manual change.
+- [ ] **B7.5** Update `src/utils/ocrHeuristics.ts`: reject labels outside `CATEGORIES`, and never overwrite a user-selected category.
+  - _Done when:_ tests cover both.
+- [ ] **B7.6** Add a one-tap suggestion chip to `EntryRow.vue` and the expense edit UI. Applied only on tap.
+  - _Done when:_ component tests cover accept, reject, and change.
+
+_Phase VERIFY:_ type-check, `npx vitest run`, build.
+
+### B8 — Closure (`docs/b8-closure`, AUTO, HM H3)
+
+- [ ] **B8.1** Add `src/config/flags.ts` with `LEGACY_DASHBOARD` (default `true`). The flag controls visibility only. Routes stay registered.
+  - _Done when:_ router tests pass with the flag on and off.
+- [ ] **B8.2** Gate legacy analytics in `src/views/DashboardView.vue` on the flag.
+  - _Done when:_ tests cover both flag states.
+- [ ] **B8.3** Tombstone guard: insert live and deleted expenses and assert that expense lists, monthly totals, budgets, charts, category aggregations and recent views all exclude the deleted ones.
+  - _Done when:_ `npx vitest run tests/unit/tombstones.spec.ts` exits 0.
+- [ ] **B8.4** Confirm Path B scope: `find src -path "*sync*" -o -path "*outbox*"` prints nothing, and there is no Pi code.
+  - _Done when:_ the command prints nothing.
+- [ ] **B8.5** Run the five-command gate: `npm run type-check && npx vitest run && npm run build && npm run lint && npm run format:check`.
   - _Done when:_ all five exit 0.
-- [x] **A7.2** Compare the A0.3 table with the A7.1 results (done, PR #26).
-  - _Done when:_ no command regressed; any exception is listed with an owner decision.
-- [x] **A7.3** Update MAP §6: each Path A task marked done with its PR number. Set MAP §9 to "None" (done, PR #26).
-  - _Done when:_ every A-task has a status and a PR link.
+- [ ] **B8.6** HM: write `docs/device-checks/H3.md` (see §9, item 3). It covers GPS inside and outside the window, manual place cancel, a monthly total against a hand calculation, scrolling a 1,000-entry list, and accept, reject and change on a suggestion.
+  - _Done when:_ the file is committed.
+- [ ] **B8.7** Update §6 with the PR numbers for every Path B phase. Set §9 to "None".
+  - _Done when:_ every B task has a status and a PR.
 
-**Path A is complete when `main` passes the A7.1 gate and the A4 and A6 HUMAN checks are recorded.**
+**Path B is complete when `main` passes B8.5 and H1, H2 and H3 are recorded as passed.**
 
-### Deferred — not scheduled, do not start
+### Deferred — not scheduled
 
-These items are out of Path A. Each becomes its own phase only after the owner schedules it.
-
-| Item                                           | Source                             | Reason deferred                                              |
-| ---------------------------------------------- | ---------------------------------- | ------------------------------------------------------------ |
-| T0.10 Vite 5 to latest major                   | v2 P0                              | Tool change; needs compatibility evidence (PROTOCOL §6)      |
-| T0.12 TypeScript 7 / vue-tsc feasibility       | v2 P0                              | Research only; no Path A dependency                          |
-| T0.13 Oxlint for JS/TS                         | v2 P0                              | Conditional on benchmark threshold (D6 in v2); not scheduled |
-| T0.14 follow-up: `defu`, `nanoid` in prod tree | v2 P0 (via `radix-vue`, `reka-ui`) | Changes runtime bundle hash; needs its own bundle check      |
-| CI Node version alignment (20 vs 24)           | v2 §10 item 11                     | Owner-controlled CI                                          |
-| B1 schema v4 and Dexie migration               | v2 P1 (T1.1–T1.6)                  | Path B; characterization in A3 is the prerequisite           |
-| P2 Places (T2.1–T2.3)                          | v2 P2                              | Path B                                                       |
-| P3 Batch logger (T3.1–T3.4)                    | v2 P3                              | Path B                                                       |
-| P4 View (T4.1–T4.3)                            | v2 P4                              | Path B                                                       |
-| P5 Sync to Pi (T5.1–T5.5)                      | v2 P5                              | Path C                                                       |
-| P6 Backups (T6.1–T6.3)                         | v2 P6                              | Path C                                                       |
-| P7 Suggestions (T7.1–T7.3)                     | v2 P7                              | Path B/C                                                     |
-| P8 Insights (deferred)                         | v2 P8                              | Starts only after P5 has run for 4 weeks                     |
-
-The full acceptance criteria for the items above are in the v2 MAP (git history of this file) and are restored when the item is scheduled.
-
-**Completed items carried from v2 P0** (verified in `package.json` unless noted): T0.1 (PR #2), T0.2 (Firebase/VueFire absent), T0.4 (feature 003 closed), T0.5 (audit recorded), T0.6 (ESLint 9 flat config), T0.7 (lint cost measured), T0.8 (dependency audit recorded), T0.9 (`vite-plugin-pwa` `^2.0.0`), T0.14 (`zod`, `vue` patched; `uuid` removed), T0.14b (`vue-i18n` `^11.5.2`), T0.15 (build tooling in devDependencies).
-
-**Carried into Path A:** T0.3 (verify in A3.1), T0.6a (A2.6), T0.11 (A4).
+| Item                                                                         | Reason                                     |
+| ---------------------------------------------------------------------------- | ------------------------------------------ |
+| Path C: sync engine, Pi service, backups, Tailscale-only endpoint, conflicts | Architecture change; separate plan later   |
+| P8 insights                                                                  | Starts after Path C has run for four weeks |
+| Vite 5 → latest major (T0.10)                                                | Tool change; needs compatibility evidence  |
+| TypeScript 7 / vue-tsc (T0.12)                                               | Research only                              |
+| Oxlint (T0.13)                                                               | Conditional on benchmark                   |
+| `defu`/`nanoid` runtime follow-up (T0.14)                                    | Changes runtime bundle hash                |
+| CI Node version (20 vs 24)                                                   | Owner CI                                   |
+| Model-based category suggestions                                             | Excluded (decision 17)                     |
 
 ## 7. Tool decisions
 
-**Rule.** A tool changes only if one of these holds:
-
-- **Must:** the tool is end-of-life, insecure, or blocks the baseline. The change is scheduled and does not wait for benchmarks.
-- **May:** a benchmark or an advisory shows a measured gain with acceptable risk. The evidence goes in `docs/` before the PR, and the owner says "go".
-
-Every tool change is one task in §6 with its own acceptance criteria. Tool changes are never bundled with feature work. No tool changes are scheduled in Path A except removals and moves that the Path A tasks name explicitly.
-
-| Tool                         | Current                      | Decision                                 | Task / phase     |
-| ---------------------------- | ---------------------------- | ---------------------------------------- | ---------------- |
-| ESLint                       | 9.x flat config              | **Keep**                                 | A2               |
-| Prettier                     | 3.x                          | **Keep**                                 | A2, A5           |
-| `eslint-plugin-vue`          | 9.x                          | **Keep** (covers `.vue` templates)       | A2               |
-| Oxlint (JS/TS)               | not installed                | **Deferred** (conditional, §6)           | —                |
-| `oxlint-vue`                 | 0.3.2                        | **Not adopted** (early stage)            | —                |
-| Oxfmt                        | not installed                | **Not scheduled**                        | —                |
-| Biome                        | not installed                | **Rejected** (experimental Vue)          | —                |
-| `vue-tsc`                    | per `package.json`           | **Keep**                                 | A2               |
-| TypeScript 7 (Go)            | not installed                | **Evaluate later, do not migrate**       | Deferred         |
-| Vite                         | `^5.1.6`                     | **Keep in Path A**; upgrade deferred     | Deferred (T0.10) |
-| Vitest                       | per `package.json`           | **Keep**; run with `npx vitest run`      | A3, A7           |
-| `vite-plugin-pwa`            | `^2.0.0`                     | **Done**                                 | —                |
-| `zod`                        | `^4.6.7`                     | **Done**                                 | —                |
-| `vue`                        | `^3.5.48`                    | **Done**                                 | —                |
-| `vue-i18n`                   | `^11.5.2`                    | **Done**                                 | —                |
-| `uuid`                       | absent                       | **Done** (removed)                       | —                |
-| Build tooling                | in `devDependencies`         | **Done**                                 | —                |
-| Tesseract WASM               | ~45 MB in `public/tesseract` | **Measure, then decide** (D3)            | A4               |
-| Firebase, VueFire            | absent                       | **Done** (removed)                       | —                |
-| Dexie                        | `^4.2.1`                     | **Keep**; schema work in B1              | B1               |
-| size-limit                   | not installed                | **Adopt in CI** (owner)                  | Deferred         |
-| gitleaks, knip               | knip run via `npx` (A0.4)    | **knip: report only**; gitleaks owner CI | A0, owner        |
-| codeknit, repomix, gitingest | not installed                | **Not adopted**                          | —                |
+- No new dependencies in Path B. Adding one needs an owner decision in §10 first.
+- Dexie stays at its current `^4.2.1` range. Path B changes the schema, not the library.
+- Vite, Vitest, ESLint, Prettier, `vue-tsc`: unchanged.
+- Tesseract: local same-origin paths (F1). Precache exclusion stays deferred.
 
 ## 8. Execution
 
-See `PROTOCOL.md` (v3). Each phase follows the session and finish steps there.
+See `PROTOCOL.md` v4.
 
-## 9. Blockers
+## 9. Owner touchpoints (complete list)
 
-None
+1. Merge PR-00 (this plan).
+2. Merge the Path A stack if it isn't merged. Complete the A4 HM check first.
+3. Run three device checks and record each result in its PR. Each takes under 15 minutes, and the file has the exact steps:
+   - **H1** (`docs/device-checks/H1.md`): migrate a v3 profile and confirm amounts; export; import into a clean profile; compare counts. Blocks merge of B2.
+   - **H2** (`docs/device-checks/H2.md`): airplane mode, batch of five, reopen, pending counter, OCR offline, tap count. Blocks merge of F1 and B5.
+   - **H3** (`docs/device-checks/H3.md`): GPS window, place cancel, FX total, scroll performance, suggestions. Blocks merge of B8.
+4. Merge the Path B stack in order, with merge commits. This can happen once at the end.
 
-## 10. Open decisions
+Nothing else needs owner time. The agent never asks a question during a run.
 
-Answer these in one message before the agent starts Path A. Each item lists the default used if there is no answer. Answered items are recorded in this section, not removed.
+## 10. Decisions (locked)
 
-| ID  | Decision                                                                                                                    | Options                                                            | Default if unanswered       | Needed by      |
-| --- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------- | -------------- |
-| D1  | Base currency                                                                                                               | XOF (confirm) / other                                              | XOF                         | Not blocking   |
-| D2  | `useErrorHandling.ts` (two TODOs)                                                                                           | keep / delete                                                      | **keep**                    | A1.6           |
-| D3  | Exclude Tesseract bulk assets from PWA precache (A4.4)                                                                      | approve (conditional on A4.5 device pass) / defer                  | **defer**                   | A4.4           |
-| D4  | Dev-server bind address (A6.3)                                                                                              | localhost / LAN IP / Tailscale IP (state the IP)                   | **none; A6.2–A6.4 blocked** | A6             |
-| D5  | Move `vitest` and `jscpd` from `post-commit` to `pre-push`                                                                  | approve / keep                                                     | **approve**                 | A6.1           |
-| D6  | `pre-push` runs `npx vitest run` without the coverage threshold; the 80% threshold stays in config for later CI enforcement | approve / keep threshold on push                                   | **approve**                 | A6.1           |
-| D7  | ESLint type-aware rules (`recommendedTypeChecked`)                                                                          | off / on in pre-commit / on in CI                                  | **off**                     | A2 (unchanged) |
-| D8  | Merge style for phase PRs                                                                                                   | merge commit (keeps task commits) / squash                         | **merge commit**            | A7.4           |
-| D9  | knip version and use                                                                                                        | `npx` at recorded version, no devDependency / add as devDependency | **`npx`, no devDependency** | A0.4           |
+| ID   | Decision                   | Value                                                       | Source      |
+| ---- | -------------------------- | ----------------------------------------------------------- | ----------- |
+| BD1  | Base currency              | XOF                                                         | Spec        |
+| BD2  | Rate source                | Manual entry only; no network                               | Spec        |
+| BD3  | Legacy label-only location | `place_id: null`, label in `place_label_override`           | Spec        |
+| BD4  | Legacy date                | Date part of the stored value                               | Spec        |
+| BD5  | Missing legacy currency    | XOF                                                         | Spec        |
+| BD6  | Currency precision         | ISO 4217 table in `currencyExponents.ts`                    | Spec        |
+| BD7  | Budgets                    | Included                                                    | Spec        |
+| BD8  | Model-based suggestions    | Excluded                                                    | Spec        |
+| BD9  | Pending counter            | Since last successful export                                | Spec        |
+| BD10 | Export format              | JSON, `schema_version: 4`, tombstones included              | Spec        |
+| BD11 | Rate convention            | `rate_micro` integer, XOF minor units per major unit × 10^6 | Added in v4 |
+| BD12 | Legacy `category_source`   | `legacy`                                                    | Added in v4 |
 
-**Answered (owner, 2026-12-24):** D1 = XOF; D2 = keep; D3 = defer; D4 = `localhost`; D5 = approve; D6 = approve; D7 = off; D8 = merge commits; D9 = `npx`, no devDependency.
+BD11 and BD12 were added in v4. Both are used without waiting for an answer. To change one, edit this table and rerun the affected tasks.
 
-**Closed by v3:** v2 §10 items 1 (feature 003 closed), 8 (`vue-i18n` upgrade approved), and 9 (P0 run order approved). v2 item 4 (type-aware ESLint) is now D7. v2 item 5 (post-commit contents) is now D5 and D6. v2 item 2 (base currency) is now D1.
-
-**Deferred decisions** (not Path A; recorded so they are not lost): old-dashboard deletion in P8 (v2 item 3); Oxlint threshold and parity (v2 items 6 and 12); Vite target version (v2 item 7); CI Node 20 vs local Node 24 (v2 item 11); `npm install` postinstall slowness before relying on it in CI.
+**Path C decisions** (not needed for Path B): Pi endpoint address, conflict table shape, backup schedule. These are recorded when Path C is scheduled.
