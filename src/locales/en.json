@@ -72,5 +72,11 @@
       "validationFailed": "Oops! Your expense tripped on a validation rule.",
       "notSaved": "Uh-oh! Your expense decided to play hide and seek and couldn't be saved."
     }
+  },
+  "budgetAlerts": {
+    "ok": "Budget is on track",
+    "warn": "Budget is near limit",
+    "over": "Budget exceeded",
+    "invalid": "Invalid budget limit"
   }
 }

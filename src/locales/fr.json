@@ -74,5 +74,11 @@
       "validationFailed": "Oups! Votre dépense a trébuché sur une règle de validation.",
       "notSaved": "Oh non! Votre dépense a décidé de jouer à cache-cache et n'a pas pu être enregistrée."
     }
+  },
+  "budgetAlerts": {
+    "ok": "Budget dans les objectifs",
+    "warn": "Budget proche de la limite",
+    "over": "Budget dépassé",
+    "invalid": "Limite de budget invalide"
   }
 }
