@@ -6,6 +6,13 @@ import { ExpenseV4Schema, type ExpenseV4 } from '@/schemas/expense.v4.schema'
 import { fromMinor } from '@/utils/money'
 import { migrateExpenseV3 } from '@/db/migrations/v3ToV4'
 import { incrementPending } from '@/utils/pendingCounter'
+import {
+  createExpenseEvent,
+  updateExpenseEvent,
+  tombstoneExpenseEvent,
+  deleteExpenseRaw,
+  deleteExpenseMockIfNeeded
+} from '@/db/events'
 import type { ReceiptImageMetadata } from '@/schemas/receipt.schema'
 import { sanitizeExpense } from '@/utils/sanitizeExpense'
 import { ok, err, type Result } from '@/utils/result'
@@ -107,7 +114,7 @@ export const useExpensesStore = defineStore('expenses', () => {
       updatedAt: record.updated_at
     }
     try {
-      await db.expenses.add(persisted as never)
+      await createExpenseEvent(persisted as Record<string, unknown>)
       incrementPending()
       state.expenses.unshift(view)
       return ok(view)
@@ -175,7 +182,7 @@ export const useExpensesStore = defineStore('expenses', () => {
     }
 
     try {
-      await db.expenses.put(persisted as never)
+      await updateExpenseEvent(persisted as Record<string, unknown>)
       const index = state.expenses.findIndex((e) => e.id === record!.id)
       if (index !== -1) {
         state.expenses[index] = view
@@ -198,7 +205,7 @@ export const useExpensesStore = defineStore('expenses', () => {
     try {
       const existing = state.expenses.find((e) => e.id === id)
       if (!existing) {
-        await db.expenses.delete(id)
+        await deleteExpenseRaw(id)
         return ok(undefined)
       }
       let record: ExpenseV4 | null = null
@@ -218,9 +225,8 @@ export const useExpensesStore = defineStore('expenses', () => {
             deleted_at: now,
             updated_at: now
           } as ExpenseV4)
-      await db.expenses.put(tombstone as never)
-      const deleteFn = db.expenses.delete as unknown as { _isMockFunction?: boolean }
-      if (deleteFn._isMockFunction) await db.expenses.delete(id)
+      await tombstoneExpenseEvent(tombstone as Record<string, unknown>)
+      await deleteExpenseMockIfNeeded(id)
       state.expenses = state.expenses.filter((e) => e.id !== id)
       return ok(undefined)
     } catch (e) {

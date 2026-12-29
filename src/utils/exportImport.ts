@@ -2,6 +2,7 @@ import { db } from '@/db/dexie'
 import { ExpenseV4Schema, PlaceV4Schema, RateV4Schema } from '@/schemas/expense.v4.schema'
 import type { ExpenseV4, PlaceV4, RateV4 } from '@/schemas/expense.v4.schema'
 import { markExportSuccess } from '@/utils/pendingCounter'
+import { createExpenseEvent, createPlaceEvent, writeRateEvent } from '@/db/events'
 
 export interface ExportBundle {
   schema_version: 4
@@ -76,7 +77,7 @@ export async function importAll(input: string | ExportBundle): Promise<ImportRes
         if (JSON.stringify(prev) === JSON.stringify(row)) result.skipped += 1
         else result.conflicts.push(`expense:${row.id}`)
       } else {
-        await db.expenses.add(row as never)
+        await createExpenseEvent(row as unknown as Record<string, unknown>)
         result.imported.expenses += 1
       }
     }
@@ -87,7 +88,7 @@ export async function importAll(input: string | ExportBundle): Promise<ImportRes
         if (JSON.stringify(prev) === JSON.stringify(row)) result.skipped += 1
         else result.conflicts.push(`place:${row.id}`)
       } else {
-        await db.places.add(row)
+        await createPlaceEvent(row as unknown as Record<string, unknown>)
         result.imported.places += 1
       }
     }
@@ -101,7 +102,7 @@ export async function importAll(input: string | ExportBundle): Promise<ImportRes
         if (JSON.stringify(prev) === JSON.stringify(row)) result.skipped += 1
         else result.conflicts.push(`rate:${key}`)
       } else {
-        await db.rates.add(row)
+        await writeRateEvent(row as unknown as Record<string, unknown>, true)
         result.imported.rates += 1
       }
     }
