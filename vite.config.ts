@@ -63,7 +63,9 @@ function clientLogPlugin(): Plugin {
 
         req.on('end', () => {
           if (rejected) return
-          const raw = Buffer.concat(chunks).toString('utf8').trim()
+          const raw = Buffer.concat(chunks as unknown as readonly Uint8Array[])
+            .toString('utf8')
+            .trim()
           if (!raw) {
             res.statusCode = 204
             res.end()
