@@ -1,0 +1,11 @@
+Gate B on feat/c4-pi-ingest:
+npm run type-check: exit 0
+npx vitest run: exit 0 (69 files, 229 tests)
+npm run build: exit 0
+
+Gate E:
+type-check: exit 0
+vitest: exit 0 (70 files, 233 tests)
+build: exit 0 (PWA 75 precache entries)
+sync-service tests: exit 0
+
