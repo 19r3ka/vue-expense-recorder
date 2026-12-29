@@ -1,0 +1,99 @@
+{
+  "phase": "C0",
+  "overall": "pass",
+  "topology": "pages-direct",
+  "checks": [
+    {
+      "id": "PI-01",
+      "name": "tailscale running",
+      "expected": "BackendState=Running",
+      "actual": "BackendState=Running",
+      "status": "pass"
+    },
+    {
+      "id": "PI-02",
+      "name": "no pre-existing serve config",
+      "expected": "empty",
+      "actual": "empty",
+      "status": "pass"
+    },
+    {
+      "id": "PI-03",
+      "name": "listener on loopback only",
+      "expected": "127.0.0.1:8799 only",
+      "actual": "0100007F:225F ",
+      "status": "pass"
+    },
+    {
+      "id": "PI-04",
+      "name": "serve maps HTTPS 443 to loopback",
+      "expected": "proxy to 127.0.0.1:8799",
+      "actual": "https://pidev.tail321bb0.ts.net (tailnet only)",
+      "status": "pass"
+    },
+    {
+      "id": "PI-05",
+      "name": "GET /healthz",
+      "expected": "{\"ok\":true}",
+      "actual": "{\"ok\":true}",
+      "status": "pass"
+    },
+    {
+      "id": "PI-06",
+      "name": "GET /other returns 404",
+      "expected": "404",
+      "actual": "404",
+      "status": "pass"
+    },
+    {
+      "id": "PI-07",
+      "name": "preflight allows Pages origin + private network",
+      "expected": "ACAO=https://19r3ka.github.io, ACAPN=true",
+      "actual": "access-control-allow-headers: x-c0-probe access-control-allow-methods: GET,OPTIONS access-control-allow-origin: https://19r3ka.github.io access-control-allow-private-network: true ",
+      "status": "pass"
+    },
+    {
+      "id": "PI-08",
+      "name": "foreign origin not allowed",
+      "expected": "no ACAO header",
+      "actual": "no-ACAO",
+      "status": "pass"
+    },
+    {
+      "id": "CL-01",
+      "name": "serve mapping removed",
+      "expected": "empty (as before run)",
+      "actual": "empty",
+      "status": "pass"
+    },
+    {
+      "id": "CL-02",
+      "name": "health server stopped",
+      "expected": "port 8799 not listening",
+      "actual": "not-listening",
+      "status": "pass"
+    }
+  ],
+  "phone": {
+    "page_origin": "https://19r3ka.github.io",
+    "user_agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+    "t1_simple_get": {
+      "status": 200,
+      "body": "{\"ok\":true}",
+      "ok": true,
+      "error": null
+    },
+    "t2_preflight_pna": {
+      "status": 200,
+      "body": "{\"ok\":true}",
+      "ok": true,
+      "error": null
+    },
+    "pass": true
+  },
+  "cleanup": {
+    "serve_mapping": "removed",
+    "health_server": "stopped"
+  },
+  "note": "finish was not completed; result recorded manually"
+}
