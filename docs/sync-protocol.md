@@ -1,57 +1,56 @@
-# Sync protocol (Path C — draft for C2.3 approval)
+# Sync protocol (Path C — draft v2 for C2.3 approval)
 
-Status: draft for owner review at C2.3. No sync implementation may start before approval.
+Status: revised after C2.3 review. No production sync code may start before owner approval.
 
-## 1. Scope and guarantees
+## 1. Topology and guarantees
 
-- The phone's IndexedDB is the source of truth. The Pi is a replica reached over HTTPS through Tailscale.
-- The phone works offline without the Pi. Sync failures never block local entry.
-- Sync uses append-only events, a persistent outbox, idempotency keys, and retry.
-- Only events and backups leave the phone. No credentials are stored in the PWA bundle or repo.
-- Schema version for Path C events and the Dexie v5 database is `5`.
+**Selected topology: multi-writer phone clients pushing to a central append-only Pi log.** The Pi is the durable replica and never authors entity events. Phones remain the source of truth and work offline without the Pi. Phones push their outbox and pull events after their cursor; the Pi replica converges all phone installs.
+
+- Transport is HTTPS through `tailscale serve` on the Pi MagicDNS name. No public Pi API and no plain HTTP.
+- Phone clients win over the replica: the Pi never invents entity versions or overwrites a phone snapshot.
+- Multiple phones are concurrent writers. Concurrent edits use **Lamport clocks per entity** plus the deterministic total order `(entity_version, device_id)`; the higher tuple wins. `device_id` is part of every event and every comparison.
+- Sync and geocoding outages never block local entry. Only events and backups leave the phone.
+- Path C schema/event version is `5`.
 
 ## 2. Event envelope
-
-Every write emits exactly one event with this envelope (MAP §5):
 
 ```ts
 type SyncEvent = {
   event_id: string // UUID v4; idempotency key
   device_id: string // stable UUID per install
   entity_type: 'expense' | 'place' | 'rate'
-  entity_id: string // UUID for expense/place; currency+date key for rate
-  entity_version: number // entity version at the moment of the event
+  entity_id: string // UUID for expense/place; canonical rate key for rate
+  entity_version: number // Lamport version at event creation
   op: 'upsert' | 'tombstone'
-  payload: object | null // full entity snapshot; null for tombstone
+  payload: ExpenseV5 | PlaceV5 | RateV5 | null // typed entity snapshot; null for tombstone
   schema_version: 5
-  created_at: string // ISO-8601 event creation time
+  schema_hash: string // SHA-256 over canonical event body (excludes event_id/device_id? see below)
+  created_at: string // ISO-8601 UTC event creation time
+  seq?: number // assigned by Pi on durable ingestion; omitted/ignored on push
 }
 ```
 
 ### Field definitions
 
-| Field            | Definition                                                                                                                              | Example                            |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| `event_id`       | New UUID v4 generated once when the outbox row is created. Used as the idempotency key. Never regenerated on retry.                     | `9b2e...`                          |
-| `device_id`      | Stable UUID created once in the phone's `device` table. Included in every event from that install.                                      | `4c1a...`                          |
-| `entity_type`    | One of `expense`, `place`, `rate`.                                                                                                      | `expense`                          |
-| `entity_id`      | Stable entity key: expense/place UUID, or rate key `${currency}:${date}` represented by the rate row's currency+date identity.          | `11111111-...` or `EUR:2026-01-15` |
-| `entity_version` | Positive integer version of the entity snapshot carried by this event. Starts at 1 for a new entity; increases by one on each mutation. | `3`                                |
-| `op`             | `upsert` for create/update, `tombstone` for delete.                                                                                     | `upsert`                           |
-| `payload`        | Full entity snapshot matching `schema_version` for `upsert`; `null` for `tombstone`.                                                    | `{...expenseV5}`                   |
-| `schema_version` | Event/entity schema version. Path C emits only `5`.                                                                                     | `5`                                |
-| `created_at`     | Event timestamp in ISO-8601 format, generated on the phone.                                                                             | `2026-12-29T17:00:00.000Z`         |
+| Field            | Definition                                                                                                                                                     | Example                           |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `event_id`       | UUID v4 generated once when outbox row is created; never regenerated on retry.                                                                                 | `9b2e...`                         |
+| `device_id`      | Stable UUID created once in phone `device` table.                                                                                                              | `4c1a...`                         |
+| `entity_type`    | `expense`, `place`, or `rate`.                                                                                                                                 | `expense`                         |
+| `entity_id`      | Expense/place UUID. Rate key is `${currency}:${date}` with uppercase ISO-4217 currency and canonical UTC calendar date `YYYY-MM-DD`.                           | `11111111-...` / `EUR:2026-01-15` |
+| `entity_version` | Lamport integer: local mutation sets `max(local_version, max_seen_version) + 1`; starts at 1.                                                                  | `3`                               |
+| `op`             | `upsert` or `tombstone`.                                                                                                                                       | `upsert`                          |
+| `payload`        | Typed full entity snapshot for upsert; `null` for tombstone. Unknown fields are stripped by schema validation.                                                 | `{...ExpenseV5}`                  |
+| `schema_version` | Must be `5`; unsupported versions are rejected.                                                                                                                | `5`                               |
+| `schema_hash`    | SHA-256 hex of canonical JSON of `{entity_type, entity_id, entity_version, op, payload, schema_version, created_at}`. Used for idempotency-conflict detection. | `a1b2...`                         |
+| `created_at`     | ISO-8601 UTC timestamp generated on phone.                                                                                                                     | `2026-12-29T17:00:00.000Z`        |
+| `seq`            | Pi-assigned monotonically increasing ingestion sequence, used by pull cursor. Never required from phone.                                                       | `42`                              |
 
-### Entity identity
-
-- **Expense**: `id` is a device-generated UUID v4; `entity_type = 'expense'`, `entity_id = expense.id`.
-- **Place**: `id` is a device-generated UUID v4; `entity_type = 'place'`, `entity_id = place.id`.
-- **Rate**: natural key is `(currency, date)`; `entity_type = 'rate'`, `entity_id = "${currency}:${date}"`. The payload carries `currency`, `date`, and integer `rate_micro`.
-- **Device**: `device_id` is generated once by `getDeviceId()`, stored in Dexie `device` table (`id`, `created_at`), and survives reloads.
+Rate identity is canonicalized to uppercase currency + UTC date; invalid or non-UTC dates are rejected rather than normalized silently.
 
 ### Examples
 
-Create expense (`upsert`):
+Create expense:
 
 ```json
 {
@@ -71,11 +70,12 @@ Create expense (`upsert`):
     "deleted_at": null
   },
   "schema_version": 5,
+  "schema_hash": "a1b2c3...",
   "created_at": "2026-12-29T17:00:00.000Z"
 }
 ```
 
-Delete expense (`tombstone`):
+Delete expense:
 
 ```json
 {
@@ -87,126 +87,134 @@ Delete expense (`tombstone`):
   "op": "tombstone",
   "payload": null,
   "schema_version": 5,
+  "schema_hash": "d4e5f6...",
   "created_at": "2026-12-29T17:01:00.000Z"
 }
 ```
 
-Rate upsert example: `entity_id="EUR:2026-01-15"`, `entity_type="rate"`, payload `{currency:"EUR",date:"2026-01-15",rate_micro:655957000,updated_at:"..."}`.
-
 ## 3. Phone storage (Dexie v5 additions)
 
 ```ts
-// outbox:    event_id (pk), status: 'pending' | 'sent' | 'acked', attempts, last_error
-// conflicts: id (pk), entity_type, entity_id, loser_payload, winner_version, archived_at
+// outbox:    event_id (pk), status: 'pending' | 'sent' | 'acked' | 'failed',
+//            attempts, last_error, created_at, sent_at, acked_at
+// conflicts: id (pk), entity_type, entity_id, loser_payload,
+//            winner_version, winner_device_id, archived_at
 // device:    id (pk), created_at
-// sync_meta: key (pk), value   // pull cursor, last_success_at
+// sync_meta: key (pk), value
+//            keys: pull_cursor, applied_seq, last_success_at, conflicts_overflow
 ```
 
-- Entity mutation and outbox append happen in one Dexie transaction. A local write without its event is invalid.
-- `outbox.status` transitions `pending → sent → acked`.
-- Retries keep the same `event_id`; attempts increases and `last_error` records the latest failure.
-- Acked rows may be retained until a compaction policy is approved; unacknowledged events are never deleted.
+- Entity mutation and outbox append occur atomically in one Dexie transaction. A local write without its event is invalid (G2).
+- Outbox transitions: `pending → sent → acked`; any push/ack rejection moves to `failed` with `last_error`; explicit retry moves `failed → pending` with the same `event_id`.
+- Crash recovery: on startup, any `sent` row with no durable ack is treated as retryable pending work and re-sent with the same `event_id`. A `pending` row not yet dispatched is also sent. No retry generates a new event.
+- `pull_cursor` is the last server `seq` fetched; `applied_seq` is the highest contiguous server `seq` applied. Both are updated only inside the apply transaction (§8).
 
-## 4. Idempotency and duplicate handling
+## 4. Idempotency and schema-hash checks
 
-- `event_id` is globally unique and is the idempotency key on both phone and Pi.
-- Pi ingestion checks `events.event_id` in the same transaction as the durable write. If it already exists, the request returns success without inserting a second row or changing entity state.
-- Phone retries after a lost ack reuse the original `event_id`; a duplicate ack is harmlessly idempotent.
-- If the Pi sees two different payloads for the same `event_id`, it rejects the second as malformed idempotency conflict (no overwrite).
+- `event_id` is the idempotency key on phone and Pi.
+- Pi inserts `event_id` and updates the entity/conflict inside one SQLite transaction. A replay with the same `event_id` and same `schema_hash` returns success without inserting a second event or changing state.
+- A replay with the same `event_id` but different `schema_hash` or payload is rejected as an idempotency conflict; the existing row is not overwritten.
+- `schema_hash` mismatch on a new event also rejects validation before any write.
+- A lost ack is safe to retry because the `event_id` and `schema_hash` are unchanged.
 
-## 5. Per-entity versioning and ordering
+## 5. Per-entity versioning, clocks, and ordering
 
-- Each entity has a monotonic `version` starting at 1; every local mutation increments it by exactly 1 and sets `updated_at`.
-- An event carries `entity_version` equal to the snapshot version at emission.
-- Events for one entity are ordered by `entity_version`; `created_at` is advisory and may tie due clock skew.
-- A lower-version event arriving after a higher version is **stale** and must not overwrite the higher version.
-- Equal-version events with identical payload are duplicates and ignored; equal-version events with different payload are conflict candidates and resolved by §9.
-- Outbox push preserves creation order per entity/device; server applies events idempotently and stores every accepted event in an append-only events log.
+- `entity_version` is a per-entity Lamport clock. On mutation: `version = max(local_entity.version, max_seen_version_for_entity) + 1`; max_seen is updated on every received event even if stale.
+- Winner comparison for competing snapshots is deterministic total order `(entity_version, device_id)`; higher tuple wins. `event_id` is not used as a tie-break for different devices.
+- Same `(entity_version, device_id)` with different payloads is a protocol violation on a single serial writer; Pi/phone quarantines the duplicate in `failed`/conflict report and does not overwrite.
+- Events for an entity are applied in Pi `seq` order on pull. A lower-version event arriving after a higher version is stale: never overwrite, never resurrect. Stale events remain in the append-only Pi event log; the phone does not create a conflict-archive row for a mere superseded intermediate version.
+- The outbox preserves per-entity creation order.
 
-## 6. Ack semantics
+## 6. Ack semantics and partial batches
 
-- `POST /events` (Pi) returns an ack only after the event is durably committed in SQLite.
-- Ack payload identifies accepted `event_id` values and any rejected IDs with reason. A single request may include multiple events; each event is independently accepted/rejected, and accepted events stay accepted even if another event in the batch is rejected.
-- Phone marks `sent` when the request is dispatched and `acked` only when a matching ack is received.
-- A timeout or network error before ack leaves the row `sent`/pending for retry with the same `event_id`.
-- A duplicate request after a lost ack returns the same success outcome and does not create another event.
+- Pi acks only after durable SQLite commit. Batch response is per-event: `{event_id, status: accepted|rejected, seq?, reason?}`.
+- Each accepted event is durable even if another event in the same batch is rejected. Rejected events do not roll back accepted events.
+- Phone applies each ack independently inside a Dexie transaction: accepted → `acked` with acked_at, rejected → `failed` with last_error/reason; ack processing is idempotent if repeated.
+- A timeout/network error before ack leaves the row `sent` (or pending) and retry reuses `event_id`.
+- Partial batch ack: accepted rows become `acked`; rejected rows become `failed`; remaining unacknowledged rows stay `sent` and retry. A retry never creates a second logical event.
 
-## 7. Retry and backoff
+## 7. Retry, backoff, and dead-letter handling
 
-- Exponential backoff starts at 1 second, doubles per failed attempt, and caps at 5 minutes; jitter is optional.
-- Retries resume on app startup, on reconnect, and on the next sync trigger.
-- Failed events remain pending; sync outages never block local writes.
-- A rejected event (validation/schema error) is moved to `failed`/dead-letter state with `last_error` and is not retried infinitely.
+- Exponential backoff starts at 1 second, doubles per failure, caps at 5 minutes; retries resume on startup, reconnect, and next sync trigger.
+- `failed` rows are not auto-retried infinitely. They are retained with `last_error` and can be retried explicitly (reset to `pending`, same `event_id`) or exported as dead-letter JSON for inspection/replay.
+- Failed events never block local writes or block acking of other accepted events. Unacknowledged events are never silently deleted.
+- Dead-letter export contains event envelope plus last_error/attempts and is redacted through the secret-scrubbing invariant (§11).
 
-## 8. Pull cursor and schema rejection
+## 8. Pull cursor, apply atomicity, and schema rejection
 
-- `sync_meta['pull_cursor']` stores the last successfully applied Pi event sequence/cursor.
-- Pull requests send the cursor; the Pi returns events with sequence greater than the cursor in ascending sequence order.
-- The phone applies each pulled event at most once (dedupe by `event_id`), applies in sequence order, then advances the cursor atomically after successful apply.
-- Repeating a pull with the same cursor returns nothing new or is a no-op after dedupe.
-- Unsupported `schema_version` (including future versions) is rejected with a clear error and does not mutate data. Events with malformed payloads are rejected without partial writes.
+- Pi assigns each accepted event a monotonic `seq`. Pull request sends `pull_cursor`; Pi returns events with `seq > pull_cursor` in ascending `seq` order (bounded pages).
+- Phone applies a page atomically: entity mutations, conflict archive writes (if any), idempotency dedupe, `applied_seq`, and `pull_cursor` update occur in one Dexie transaction. Cursor advances only to the last contiguous applied `seq`; a failure stops the cursor before the failing event, records the error, and leaves earlier applied events committed.
+- Phone dedupes by `event_id` and `schema_hash`; repeated pulls of the same cursor apply nothing new.
+- Unsupported `schema_version` or invalid `payload`/`schema_hash` rejects that event with an error; no partial entity write/cursor advance. A rejected event is recorded in sync status/dead-letter and does not block unrelated later pages after explicit handling.
+- Out-of-order events for the same entity are processed by `seq`; stale lower-tuple events are skipped without overwriting and remain in the Pi log. Valid intermediate versions already superseded by a higher applied version are not archived as conflicts.
 
-## 9. Tombstone retention
+## 9. Retention, tombstones, and compaction
 
-- Deletes emit `op: 'tombstone'`, `payload: null`, with `entity_version` incremented.
-- A tombstone is never resurrected by a stale upsert with a lower version.
-- Tombstones are retained indefinitely in the event log and as an entity field `deleted_at` (soft delete); they may be compacted only by a future explicit retention policy, never in Path C automatically.
-- Pull clients receiving a tombstone mark the entity deleted (`deleted_at`) and exclude it from selectors, while keeping the raw row.
+- Deletes emit `op: 'tombstone'`, `payload: null`, with incremented Lamport version; entity retains `deleted_at` as a tombstone row.
+- A tombstone at the winning tuple is final against stale lower-version upserts; it is never resurrected by stale events.
+- Tombstones are retained in the entity table indefinitely for Path C and are included in exports/backups. Event log rows may be compacted only after all known device cursors have passed them and a minimum retention floor (90 days) is met; the Pi records a `min_device_cursor`, and phone discovery rejects cursors older than the retained event floor rather than silently losing events.
+- Conflict archive cap: newest 1000 conflict rows or 10 MiB per device. When the cap is reached, oldest rows are first written to a deterministic conflicts export file (with row count and SHA-256), then pruned in one transaction; `sync_meta['conflicts_overflow']` records count/hash/time. No conflict row is dropped silently.
+- Dead-letter/outbox rows are bounded by export/retry workflow; unacknowledged events are never auto-deleted.
 
-## 10. Conflict resolution (C2.2)
+## 10. Conflict resolution
 
 ### Rules
 
-1. **Phone wins on same-version conflicts.** When a phone-local entity and an incoming remote event have the same `entity_version` but different op/payload, the phone's local snapshot remains the winner.
-2. **Higher version wins otherwise.** A valid remote event with a strictly higher `entity_version` is applied; a lower-version remote event is stale and never overwrites local state.
-3. **Tombstones are final against stale events.** A deleted entity (`deleted_at` set or tombstone at the winning version) is never resurrected by a lower-version upsert. Tombstones are retained forever in Path C.
-4. **Nothing is discarded silently.** Every losing non-identical snapshot is appended to the `conflicts` archive before it is ignored/rejected.
-5. **Out-of-order pull events** are sorted by `entity_version` per entity and applied in that order. Duplicates are ignored by `event_id`; stale items are archived as losers and skipped.
-6. **Pi replica push handling** accepts phone events as authoritative for the phone-wins comparison; Pi never overwrites a higher-version entity with a lower-version event, and records the losing snapshot in its conflicts table.
+1. **Phone wins over Pi.** Pi never authors events; a phone snapshot always supersedes the replica.
+2. **Tie-break between phones is deterministic and symmetric:** higher `(entity_version, device_id)` wins. Both phones must compute the same winner regardless of arrival order.
+3. **Higher tuple wins.** Lower tuple is stale; never overwrite/resurrect.
+4. **Tombstones win against stale upserts.** A winning tombstone is never cleared by a lower-version upsert.
+5. **Nothing discarded silently.** Losing competing snapshots are archived in `conflicts` (within cap) with secret scrubbing; stale historical events remain in Pi log per §8.
+6. **Apply atomically.** Conflict archive write and winner entity update/cursor advance commit together; failure rolls back the whole apply transaction.
 
 ### Deterministic outcome table
 
-| Case                     | Local phone state                                      | Incoming remote event                                     | Outcome                                            | Loser archived?                                 |
-| ------------------------ | ------------------------------------------------------ | --------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------- |
-| Stale update             | upsert v3                                              | upsert v2, different payload                              | Ignore remote; local v3 stays                      | Yes: remote v2 payload                          |
-| Stale delete             | upsert v3                                              | tombstone v2                                              | Ignore remote; local v3 stays                      | Yes: remote tombstone descriptor                |
-| Duplicate                | upsert v3                                              | upsert v3, identical op+payload                           | No-op                                              | No                                              |
-| Concurrent edit (tie)    | upsert v3 payload A                                    | upsert v3 payload B                                       | Phone wins; local A stays                          | Yes: remote B                                   |
-| Delete vs edit (tie)     | tombstone v3                                           | upsert v3 payload B                                       | Phone tombstone wins; stays deleted                | Yes: remote B                                   |
-| Edit vs delete (tie)     | upsert v3 payload A                                    | tombstone v3                                              | Phone edit wins; stays live v3                     | Yes: remote tombstone descriptor                |
-| Newer remote edit        | upsert v2                                              | upsert v3 payload C                                       | Apply remote v3                                    | No (unless local pending same-version conflict) |
-| Newer remote delete      | upsert v2                                              | tombstone v3                                              | Apply remote tombstone v3; entity deleted          | No                                              |
-| Stale resurrect attempt  | tombstone v3                                           | upsert v2                                                 | Ignore; stays deleted                              | Yes: remote upsert v2                           |
-| Out-of-order arrival     | upsert v1 / tombstone v3 and upsert v2 arrive reversed | Process sorted: v2 then v3 tombstone; v2 cannot resurrect | Final state tombstone v3; any rejected v2 archived | Yes for rejected stale payload                  |
-| Duplicate after lost ack | any                                                    | same event_id replayed                                    | Idempotent success; no second row/change           | No                                              |
+| Case                                        | Local snapshot (tuple)                           | Incoming snapshot (tuple)                        | Outcome                                                               | Loser archived?                  |
+| ------------------------------------------- | ------------------------------------------------ | ------------------------------------------------ | --------------------------------------------------------------------- | -------------------------------- |
+| Concurrent edit, different devices          | upsert A `(v3, dev-a)`                           | upsert B `(v3, dev-b)`                           | Higher device_id wins; same result on both phones                     | Yes: loser payload in conflicts  |
+| Concurrent edit, reverse order              | upsert B `(v3, dev-b)`                           | upsert A `(v3, dev-a)`                           | Same winner B; symmetry                                               | Yes: loser A                     |
+| Same device same version, different payload | upsert A `(v3, dev-a)`                           | upsert B `(v3, dev-a)`                           | Protocol violation; quarantine incoming, do not overwrite             | Yes: quarantined payload         |
+| Higher version edit                         | upsert `(v2, dev-a)`                             | upsert `(v3, dev-b)`                             | Apply v3 winner                                                       | No                               |
+| Stale edit                                  | upsert `(v3, dev-b)`                             | upsert `(v2, dev-a)`                             | Ignore stale; winner stays v3                                         | No (stays in Pi log)             |
+| Tie edit vs tombstone                       | tombstone `(v3, dev-a)`                          | upsert `(v3, dev-b)`                             | Higher device_id wins; if tombstone wins stays deleted                | Yes: loser archived              |
+| Tie delete on higher device                 | upsert `(v3, dev-a)`                             | tombstone `(v3, dev-b)`                          | Tombstone wins if dev-b > dev-a                                       | Yes: loser upsert                |
+| Stale resurrect attempt                     | tombstone `(v3, dev-b)`                          | upsert `(v2, dev-a)`                             | Ignore; stays deleted                                                 | No (stays in Pi log)             |
+| Newer remote tombstone                      | upsert `(v2, dev-a)`                             | tombstone `(v3, dev-b)`                          | Apply tombstone v3; entity deleted                                    | No                               |
+| Out-of-order pull                           | already applied v3                               | v2 arrives later in seq                          | Skip stale v2; do not archive valid intermediate                      | No                               |
+| Duplicate after lost ack                    | any                                              | same event_id + same schema_hash                 | Idempotent success; no duplicate change                               | No                               |
+| Duplicate event_id, different schema_hash   | any                                              | same event_id different hash                     | Reject idempotency conflict; no overwrite                             | Yes: rejected record quarantined |
+| Partial batch ack                           | batch events E1 accepted, E2 rejected, E3 no ack | E1 acked, E2 failed, E3 sent→retry same event_id | Accepted durable; E3 retried; no duplicates                           | E2 retained as failed            |
+| Crash before ack                            | sent row E1, no ack received                     | startup retry E1 same event_id                   | Pi dedupes; phone marks acked                                         | No                               |
+| Conflicts cap overflow                      | 1001st conflict                                  | cap reached                                      | Export oldest batch + hash to overflow file, then prune; new row kept | Explicit export, not silent      |
 
 ### Loser archive format
 
-Phone `conflicts` row (`id` is UUID primary key):
-
 ```ts
 {
-  id: string,                    // archive row UUID
+  id: string,
   entity_type: 'expense' | 'place' | 'rate',
   entity_id: string,
-  loser_payload: {               // structured snapshot of the losing event/entity
+  loser_payload: {
     op: 'upsert' | 'tombstone',
     version: number,
+    device_id: string,
     payload: object | null,
     event_id: string,
-    device_id: string,
+    schema_hash: string,
     created_at: string
   },
   winner_version: number,
+  winner_device_id: string,
   archived_at: string
 }
 ```
 
-Pi `conflicts` archive stores the equivalent entity/version/loser snapshot fields and the winning version. Archived payloads must not contain secrets; tokens are never written to conflict rows.
+## 11. Secret-scrubbing invariant
 
-### Examples
+- Conflict/dead-letter payloads are built from an explicit entity-field whitelist only; arbitrary objects are rejected.
+- Strip any key matching `token|secret|password|authorization|cookie|api[_-]?key` recursively before archiving/exporting; never store request headers or bearer tokens in conflicts, dead letters, or logs.
+- Credentials remain outside the repo and PWA bundle; tests assert no secret-like fields survive archive/export.
 
-- **Phone wins edit tie**: phone has expense v3 `{note:"phone"}`, remote event has expense v3 `{note:"pi"}` → keep `{note:"phone"}`; insert conflict row with `loser_payload.payload = {note:"pi"}`, `winner_version = 3`.
-- **Delete beats edit tie**: phone tombstone v3, remote upsert v3 → keep `deleted_at` tombstone v3; archive remote upsert payload with `winner_version = 3`.
-- **Edit beats delete tie**: phone upsert v3 live, remote tombstone v3 → keep phone live v3; archive `loser_payload.op = 'tombstone'`, `payload = null`.
-- **Stale resurrect rejected**: local tombstone v3, remote upsert v2 → local remains tombstone; archive remote v2 snapshot; never set `deleted_at` back to null.
+## 12. Conformance tests before C2.3 approval
+
+`tests/unit/sync/protocol.spec.ts` must cover: tie-break symmetry (both arrival orders produce same winner), partial batch ack transitions, crash-before-ack retry with same event_id, tombstone vs upsert winner/stale cases, conflicts cap overflow not silent, and schema-hash idempotency conflict rejection.
