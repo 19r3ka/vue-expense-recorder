@@ -9,6 +9,7 @@ Status: revised after C2.3 review. No production sync code may start before owne
 - Transport is HTTPS through `tailscale serve` on the Pi MagicDNS name. No public Pi API and no plain HTTP.
 - Phone clients win over the replica: the Pi never invents entity versions or overwrites a phone snapshot.
 - Multiple phones are concurrent writers. Concurrent edits use **Lamport clocks per entity** plus the deterministic total order `(entity_version, device_id)`; the higher tuple wins. `device_id` is part of every event and every comparison.
+- **LWW, not merge/consensus:** `(entity_version, device_id)` is an explicit Last-Write-Wins tie-break, not conflict-free merge. Two offline phones that both edit v3 emit v4; the higher `device_id` UUID wins and the lower UUID's edit is archived in `conflicts`, not applied. This LWW-by-device_id trade-off is accepted for Path C.
 - Sync and geocoding outages never block local entry. Only events and backups leave the phone.
 - Path C schema/event version is `5`.
 
@@ -143,9 +144,10 @@ Delete expense:
 ## 8. Pull cursor, apply atomicity, and schema rejection
 
 - Pi assigns each accepted event a monotonic `seq`. Pull request sends `pull_cursor`; Pi returns events with `seq > pull_cursor` in ascending `seq` order (bounded pages).
-- Phone applies a page atomically: entity mutations, conflict archive writes (if any), idempotency dedupe, `applied_seq`, and `pull_cursor` update occur in one Dexie transaction. Cursor advances only to the last contiguous applied `seq`; a failure stops the cursor before the failing event, records the error, and leaves earlier applied events committed.
+- Phone applies a page atomically: entity mutations, conflict archive writes (if any), idempotency dedupe, `applied_seq`, and `pull_cursor` update occur in one Dexie transaction.
+- **Poison-page rule (explicit):** if a pulled event fails validation or apply, quarantine that event to `failed`/DLQ with the reason in the same transaction, make no entity mutation, advance `pull_cursor` and `applied_seq` past its `seq`, continue the page, and surface a persistent sync banner with the quarantined count/reason. Poison events never stall the cursor or break `applied_seq` contiguity; they remain retryable/exportable from the DLQ.
 - Phone dedupes by `event_id` and `schema_hash`; repeated pulls of the same cursor apply nothing new.
-- Unsupported `schema_version` or invalid `payload`/`schema_hash` rejects that event with an error; no partial entity write/cursor advance. A rejected event is recorded in sync status/dead-letter and does not block unrelated later pages after explicit handling.
+- Unsupported `schema_version` or invalid `payload`/`schema_hash` is handled by the poison-page rule above (quarantine + cursor advance + banner).
 - Out-of-order events for the same entity are processed by `seq`; stale lower-tuple events are skipped without overwriting and remain in the Pi log. Valid intermediate versions already superseded by a higher applied version are not archived as conflicts.
 
 ## 9. Retention, tombstones, and compaction
@@ -153,7 +155,7 @@ Delete expense:
 - Deletes emit `op: 'tombstone'`, `payload: null`, with incremented Lamport version; entity retains `deleted_at` as a tombstone row.
 - A tombstone at the winning tuple is final against stale lower-version upserts; it is never resurrected by stale events.
 - Tombstones are retained in the entity table indefinitely for Path C and are included in exports/backups. Event log rows may be compacted only after all known device cursors have passed them and a minimum retention floor (90 days) is met; the Pi records a `min_device_cursor`, and phone discovery rejects cursors older than the retained event floor rather than silently losing events.
-- Conflict archive cap: newest 1000 conflict rows or 10 MiB per device. When the cap is reached, oldest rows are first written to a deterministic conflicts export file (with row count and SHA-256), then pruned in one transaction; `sync_meta['conflicts_overflow']` records count/hash/time. No conflict row is dropped silently.
+- Conflict archive cap: bounded fixed-size ring of the newest 1000 conflict rows or 10 MiB per device, kept in Dexie. When the cap is reached, oldest rows are pruned in place inside the same Dexie transaction while `sync_meta['conflicts_overflow']` records in-memory prune count, first/last archived timestamps, and a rolling hash/count. No filesystem/file export or cryptographic file hashing happens inside a Dexie transaction. Optional user-triggered conflict export to a file happens outside the transaction.
 - Dead-letter/outbox rows are bounded by export/retry workflow; unacknowledged events are never auto-deleted.
 
 ## 10. Conflict resolution

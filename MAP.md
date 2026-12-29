@@ -192,8 +192,6 @@ See `PROTOCOL.md` v5.
 8. C7.4: run the restore drill (blocking for closure).
 9. Merge the Path C stack in order.
 
-- Current blocker (C2.3): revised `docs/sync-protocol.md` and conformance tests are ready; owner must re-review and reply approved/changes in the C2 PR. Sync code C3 onward is blocked.
-
 Nothing else needs owner time.
 
 ## 10. Decisions

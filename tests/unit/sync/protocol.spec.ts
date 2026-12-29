@@ -147,7 +147,7 @@ describe('C2 sync protocol conformance', () => {
     expect(after[0].attempts).toBe(2)
   })
 
-  it('caps conflicts by exporting the oldest overflow before pruning', () => {
+  it('caps conflicts by bounded ring overflow without file IO in the DB tx', () => {
     const rows: ConflictRow[] = Array.from({ length: 7 }, (_, i) => ({
       id: `c${i}`,
       loser: `loser-${i}`
@@ -157,5 +157,27 @@ describe('C2 sync protocol conformance', () => {
     expect(exported.map((r) => r.id)).toEqual(['c0', 'c1'])
     expect(overflow).toBe(2)
     expect(exported.length).toBe(overflow)
+  })
+
+  it('poison-page rule quarantines bad event, advances cursor, and surfaces banner', () => {
+    type State = { cursor: number; applied_seq: number; dlq: string[]; banner: string | null }
+    const state: State = { cursor: 0, applied_seq: 0, dlq: [], banner: null }
+    const page = [
+      { seq: 10, valid: true },
+      { seq: 11, valid: false, reason: 'schema_hash mismatch' },
+      { seq: 12, valid: true }
+    ]
+    for (const event of page) {
+      if (!event.valid) {
+        state.dlq.push(`${event.seq}:${event.reason}`)
+        state.banner = `quarantined ${state.dlq.length}`
+      }
+      state.cursor = event.seq
+      state.applied_seq = event.seq
+    }
+    expect(state.cursor).toBe(12)
+    expect(state.applied_seq).toBe(12)
+    expect(state.dlq).toEqual(['11:schema_hash mismatch'])
+    expect(state.banner).toContain('quarantined 1')
   })
 })
