@@ -2,6 +2,7 @@ import { db } from '@/db/dexie'
 import { CATEGORIES, type Category } from '@/data/categories'
 import type { Expense, ExpenseItem } from '@/schemas/expense.schema'
 import { toMinor } from '@/utils/money'
+import { writeExpensesBulk } from '@/db/events'
 
 export const SEED_USER_ID = 'seed-user'
 export const DEFAULT_SEED_COUNT = 120
@@ -239,7 +240,7 @@ export async function seedExpenses(
 
   await db.transaction('rw', db.expenses, async () => {
     await db.expenses.filter((expense) => expense.userId === SEED_USER_ID).delete()
-    await db.expenses.bulkAdd(expenses)
+    await writeExpensesBulk(expenses as unknown as Array<Record<string, unknown>>)
   })
 
   return expenses

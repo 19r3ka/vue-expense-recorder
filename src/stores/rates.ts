@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { db } from '@/db/dexie'
 import type { RateV4 } from '@/schemas/expense.v4.schema'
+import { writeRateEvent } from '@/db/events'
 
 export type RateLookup = { status: 'ok'; rate: RateV4 } | { status: 'missing' }
 
@@ -13,7 +14,7 @@ export const useRatesStore = defineStore('rates', () => {
     const rows = (await db.rates.toArray()) as unknown as RateV4[]
     const existing = rows.find((r) => r.currency === input.currency && r.date === input.date)
     const row: RateV4 = { ...input, updated_at: new Date().toISOString() }
-    await (existing ? db.rates.put(row as never) : db.rates.add(row as never))
+    await writeRateEvent(row as unknown as Record<string, unknown>, !existing)
     return row
   }
   async function getRate(currency: string, date: string): Promise<RateV4 | null> {

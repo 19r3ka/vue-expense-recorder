@@ -18,3 +18,7 @@
 - `@types/node` upgraded to `^20.19.0` to satisfy Vite 8 peer range while staying on the Node 20 CI line.
 - `vue-eslint-parser` added as explicit devDependency because `eslint-plugin-vue` needs it for Gate A pre-commit linting after the C1 dependency refresh.
 - TypeScript upgraded to `5.9.3` (latest 5.x stable) because `@vitejs/plugin-vue` 6 typings and `vue-tsc` 3 require newer TS syntax/API than 5.4.
+
+## C3 test dependency
+
+- `fake-indexeddb` added as a devDependency for Dexie v5 migration tests (`tests/unit/db/v5.spec.ts`, `tests/unit/sync/events.spec.ts`); runtime PWA bundle is unaffected.

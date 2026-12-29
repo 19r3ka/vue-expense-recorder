@@ -1,0 +1,8 @@
+Gate B on feat/c3-phone-events:
+npm run type-check: exit 0
+npx vitest run: exit 0 (66 files, 217 tests)
+npm run build: exit 0
+
+C3 targeted:
+tests/unit/db/v5.spec.ts: exit 0
+tests/unit/sync/events.spec.ts: exit 0

@@ -29,14 +29,9 @@ export function normalizeLocalDate(date: Date = new Date()): string {
   return `${y}-${m}-${d}`
 }
 
-const memoryBatch = { raw: '' as string }
-
 export function loadBatchRows(): BatchRow[] {
   try {
-    const raw =
-      typeof localStorage !== 'undefined' && localStorage
-        ? localStorage.getItem(BATCH_KEY)
-        : memoryBatch.raw
+    const raw = readLegacyStorage(BATCH_KEY)
     return raw ? (JSON.parse(raw) as BatchRow[]) : []
   } catch {
     return []
@@ -44,13 +39,7 @@ export function loadBatchRows(): BatchRow[] {
 }
 
 export function saveBatchRows(rows: BatchRow[]): void {
-  const raw = JSON.stringify(rows)
-  try {
-    if (typeof localStorage !== 'undefined' && localStorage) localStorage.setItem(BATCH_KEY, raw)
-    else memoryBatch.raw = raw
-  } catch {
-    memoryBatch.raw = raw
-  }
+  writeLegacyStorage(BATCH_KEY, JSON.stringify(rows))
 }
 
 export function prefillBatchRowFromOcr(
@@ -120,7 +109,9 @@ export function draftToExpenseV4(
 }
 
 import { shouldCaptureGps } from '@/utils/gpsWindow'
+import { readLegacyStorage, writeLegacyStorage } from '@/db/migrations/legacyStorageReader'
 import { incrementPending } from '@/utils/pendingCounter'
+import { createExpenseEvent } from '@/db/events'
 
 export async function saveBatch(
   rows: BatchRow[],
@@ -149,7 +140,9 @@ export async function saveBatch(
     }
   })
   await db.transaction('rw', db.expenses, async () => {
-    for (const record of records) await db.expenses.add(record as never)
+    for (const record of records) {
+      await createExpenseEvent(record as unknown as Record<string, unknown>)
+    }
   })
   incrementPending(records.length)
   return records
@@ -260,7 +253,7 @@ export const useDraftsStore = defineStore('drafts', () => {
     if (!draft) return err(createValidationError('Draft not found', 'id'))
     const record = draftToExpenseV4(draft)
     try {
-      await db.expenses.add(record as never)
+      await createExpenseEvent(record as unknown as Record<string, unknown>)
       await db.drafts.delete(draftId)
       state.drafts = state.drafts.filter((d) => d.id !== draftId)
       return ok(record)
