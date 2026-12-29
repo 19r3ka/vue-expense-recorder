@@ -2,3 +2,8 @@ Gate B on chore/c1-toolchain:
 npm run type-check: exit 0
 npx vitest run: exit 0 (66 files, 217 tests)
 npm run build: exit 0 (PWA 62 precache entries)
+
+C1.2 after upgrade:
+type-check: exit 0
+tests: exit 0 (66 files, 217 tests)
+build: exit 0 (PWA 75 precache entries)
