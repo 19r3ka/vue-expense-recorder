@@ -152,3 +152,61 @@ Rate upsert example: `entity_id="EUR:2026-01-15"`, `entity_type="rate"`, payload
 - A tombstone is never resurrected by a stale upsert with a lower version.
 - Tombstones are retained indefinitely in the event log and as an entity field `deleted_at` (soft delete); they may be compacted only by a future explicit retention policy, never in Path C automatically.
 - Pull clients receiving a tombstone mark the entity deleted (`deleted_at`) and exclude it from selectors, while keeping the raw row.
+
+## 10. Conflict resolution (C2.2)
+
+### Rules
+
+1. **Phone wins on same-version conflicts.** When a phone-local entity and an incoming remote event have the same `entity_version` but different op/payload, the phone's local snapshot remains the winner.
+2. **Higher version wins otherwise.** A valid remote event with a strictly higher `entity_version` is applied; a lower-version remote event is stale and never overwrites local state.
+3. **Tombstones are final against stale events.** A deleted entity (`deleted_at` set or tombstone at the winning version) is never resurrected by a lower-version upsert. Tombstones are retained forever in Path C.
+4. **Nothing is discarded silently.** Every losing non-identical snapshot is appended to the `conflicts` archive before it is ignored/rejected.
+5. **Out-of-order pull events** are sorted by `entity_version` per entity and applied in that order. Duplicates are ignored by `event_id`; stale items are archived as losers and skipped.
+6. **Pi replica push handling** accepts phone events as authoritative for the phone-wins comparison; Pi never overwrites a higher-version entity with a lower-version event, and records the losing snapshot in its conflicts table.
+
+### Deterministic outcome table
+
+| Case                     | Local phone state                                      | Incoming remote event                                     | Outcome                                            | Loser archived?                                 |
+| ------------------------ | ------------------------------------------------------ | --------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------- |
+| Stale update             | upsert v3                                              | upsert v2, different payload                              | Ignore remote; local v3 stays                      | Yes: remote v2 payload                          |
+| Stale delete             | upsert v3                                              | tombstone v2                                              | Ignore remote; local v3 stays                      | Yes: remote tombstone descriptor                |
+| Duplicate                | upsert v3                                              | upsert v3, identical op+payload                           | No-op                                              | No                                              |
+| Concurrent edit (tie)    | upsert v3 payload A                                    | upsert v3 payload B                                       | Phone wins; local A stays                          | Yes: remote B                                   |
+| Delete vs edit (tie)     | tombstone v3                                           | upsert v3 payload B                                       | Phone tombstone wins; stays deleted                | Yes: remote B                                   |
+| Edit vs delete (tie)     | upsert v3 payload A                                    | tombstone v3                                              | Phone edit wins; stays live v3                     | Yes: remote tombstone descriptor                |
+| Newer remote edit        | upsert v2                                              | upsert v3 payload C                                       | Apply remote v3                                    | No (unless local pending same-version conflict) |
+| Newer remote delete      | upsert v2                                              | tombstone v3                                              | Apply remote tombstone v3; entity deleted          | No                                              |
+| Stale resurrect attempt  | tombstone v3                                           | upsert v2                                                 | Ignore; stays deleted                              | Yes: remote upsert v2                           |
+| Out-of-order arrival     | upsert v1 / tombstone v3 and upsert v2 arrive reversed | Process sorted: v2 then v3 tombstone; v2 cannot resurrect | Final state tombstone v3; any rejected v2 archived | Yes for rejected stale payload                  |
+| Duplicate after lost ack | any                                                    | same event_id replayed                                    | Idempotent success; no second row/change           | No                                              |
+
+### Loser archive format
+
+Phone `conflicts` row (`id` is UUID primary key):
+
+```ts
+{
+  id: string,                    // archive row UUID
+  entity_type: 'expense' | 'place' | 'rate',
+  entity_id: string,
+  loser_payload: {               // structured snapshot of the losing event/entity
+    op: 'upsert' | 'tombstone',
+    version: number,
+    payload: object | null,
+    event_id: string,
+    device_id: string,
+    created_at: string
+  },
+  winner_version: number,
+  archived_at: string
+}
+```
+
+Pi `conflicts` archive stores the equivalent entity/version/loser snapshot fields and the winning version. Archived payloads must not contain secrets; tokens are never written to conflict rows.
+
+### Examples
+
+- **Phone wins edit tie**: phone has expense v3 `{note:"phone"}`, remote event has expense v3 `{note:"pi"}` → keep `{note:"phone"}`; insert conflict row with `loser_payload.payload = {note:"pi"}`, `winner_version = 3`.
+- **Delete beats edit tie**: phone tombstone v3, remote upsert v3 → keep `deleted_at` tombstone v3; archive remote upsert payload with `winner_version = 3`.
+- **Edit beats delete tie**: phone upsert v3 live, remote tombstone v3 → keep phone live v3; archive `loser_payload.op = 'tombstone'`, `payload = null`.
+- **Stale resurrect rejected**: local tombstone v3, remote upsert v2 → local remains tombstone; archive remote v2 snapshot; never set `deleted_at` back to null.
