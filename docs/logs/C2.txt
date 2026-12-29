@@ -1,0 +1,4 @@
+Gate B on docs/c2-protocol:
+npm run type-check: exit 0
+npx vitest run: exit 0 (66 files, 217 tests)
+npm run build: exit 0 (PWA 75 precache entries)
