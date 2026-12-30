@@ -1,9 +1,11 @@
 import { ref } from 'vue'
+import { useGeocoding } from '@/composables/map/useGeocoding'
 
 export function useGeolocationMap() {
   const currentPosition = ref<{ latitude: number; longitude: number } | null>(null)
   const isLocating = ref(false)
   const error = ref<string | null>(null)
+  const { reverseGeocode } = useGeocoding()
 
   const locate = () => {
     if (!navigator.geolocation) {
@@ -25,18 +27,6 @@ export function useGeolocationMap() {
         isLocating.value = false
       }
     )
-  }
-
-  const reverseGeocode = async (lat: number, lon: number): Promise<string> => {
-    try {
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`
-      )
-      const data = await response.json()
-      return data.display_name || ''
-    } catch {
-      return ''
-    }
   }
 
   return {
