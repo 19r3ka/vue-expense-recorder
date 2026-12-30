@@ -1,13 +1,13 @@
 [Unit]
 Description=Vue Expense Recorder Path C sync service (Pi replica)
-After=network-online.target
-Wants=network-online.target
+After=network-online.target tailscaled.service
+Wants=network-online.target tailscaled.service
 
 [Service]
 Type=simple
 WorkingDirectory=/srv/agent/projects/vue-expense-recorder
-Environment=HOME=/srv/agent
-Environment=PATH=/srv/agent/.local/share/fnm/node-versions/v24.24.0/installation/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=HOME=/home/igreka
+Environment=PATH=/home/igreka/.local/share/fnm/node-versions/v24.24.0/installation/bin:/srv/agent/.local/share/fnm/node-versions/v24.24.0/installation/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 Environment=NO_COLOR=1
 Environment=SYNC_BIND_HOST=100.87.194.111
 Environment=SYNC_PORT=8790
