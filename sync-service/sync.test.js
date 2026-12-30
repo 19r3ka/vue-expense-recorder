@@ -91,6 +91,14 @@ describe('C4 sync-service', () => {
     expect(unsupportedBody.results[0].status).toBe('rejected')
     expect(unsupportedBody.results[0].reason).toContain('schema_version')
     expect(db.prepare('SELECT COUNT(*) AS count FROM events').get().count).toBe(0)
+
+    const positive = await fetch(`${base}/events`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ events: [] })
+    })
+    expect(positive.status).toBe(200)
+    expect((await positive.json()).results).toEqual([])
   })
 
   it('ingests idempotently and keeps one event row on replay', () => {

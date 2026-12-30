@@ -62,7 +62,7 @@ type SyncEvent = {
 // Phone (Dexie v5 additions)
 // outbox:    event_id (pk), status: 'pending' | 'sent' | 'acked', attempts, last_error
 // conflicts: id (pk), entity_type, entity_id, loser_payload, winner_version, archived_at
-// device:    id (pk), created_at
+// device:    id (pk), created_at, sync_token?  // owner-entered phone token, stored only in Dexie device table
 // sync_meta: key (pk), value   // pull cursor, last_success_at
 ```
 
