@@ -1,0 +1,22 @@
+[Unit]
+Description=Vue Expense Recorder Path C sync service (Pi replica)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/srv/agent/projects/vue-expense-recorder
+Environment=HOME=%h
+Environment=PATH=%h/.local/share/fnm/aliases/default/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=NO_COLOR=1
+Environment=SYNC_BIND_HOST=100.87.194.111
+Environment=SYNC_PORT=8791
+Environment=SYNC_TOKEN_FILE=/srv/agent/state/path-c/sync-token
+Environment=SYNC_DB_PATH=/srv/agent/state/path-c/sync.sqlite
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 60); do ip -4 addr show | grep -q "100.87.194.111" && exit 0; sleep 1; done; echo "100.87.194.111 not assigned" >&2; exit 1'
+ExecStart=%h/.local/share/fnm/aliases/default/bin/node /srv/agent/projects/vue-expense-recorder/sync-service/index.js
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

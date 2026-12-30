@@ -100,7 +100,7 @@ Delete expense:
 //            attempts, last_error, created_at, sent_at, acked_at
 // conflicts: id (pk), entity_type, entity_id, loser_payload,
 //            winner_version, winner_device_id, archived_at
-// device:    id (pk), created_at
+// device:    id (pk), created_at, sync_token?  // token entered by owner; never localStorage
 // sync_meta: key (pk), value
 //            keys: pull_cursor, applied_seq, last_success_at, conflicts_overflow
 ```
@@ -142,6 +142,13 @@ Delete expense:
 - Dead-letter export contains event envelope plus last_error/attempts and is redacted through the secret-scrubbing invariant (§11).
 
 ## 8. Pull cursor, apply atomicity, and schema rejection
+
+### Authentication model (C4/C5)
+
+- Pi generates a random bearer token (read from a file outside the repo) for `/events`; `/healthz` is unauthenticated and returns only status/schema_version.
+- Owner enters the phone token manually in the app. The phone stores it **only** in the Dexie `device` table (`device.sync_token`), never in localStorage, bundle files, logs, or repo. The token is sent only as `Authorization: Bearer <token>` over the approved HTTPS/Tailscale topology.
+- Missing or wrong token on `POST /events` returns HTTP 401 with no data and no token echo. The Pi logs method/path/status only, never Authorization headers or token values.
+- Unauthenticated connectivity checks target `/healthz` only.
 
 - Pi assigns each accepted event a monotonic `seq`. Pull request sends `pull_cursor`; Pi returns events with `seq > pull_cursor` in ascending `seq` order (bounded pages).
 - Phone applies a page atomically: entity mutations, conflict archive writes (if any), idempotency dedupe, `applied_seq`, and `pull_cursor` update occur in one Dexie transaction.

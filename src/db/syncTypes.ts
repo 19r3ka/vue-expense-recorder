@@ -35,6 +35,7 @@ export interface ConflictRow {
 export interface DeviceRow {
   id: string
   created_at: string
+  sync_token?: string
 }
 
 export interface SyncMetaRow {
