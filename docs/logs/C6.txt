@@ -1,0 +1,12 @@
+Gate B on feat/c6-geocoding-proxy:
+npm run type-check: exit 0
+npx vitest run: exit 0 (75 files, 247 tests)
+npm run build: exit 0
+
+C6 targeted:
+sync-service tests + useGeocoding.spec.ts: exit 0
+
+Gate E:
+npm run type-check: exit 0
+npx vitest run: exit 0 (77 files, 255 tests)
+npm run build: exit 0 (75 precache entries)

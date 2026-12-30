@@ -192,6 +192,8 @@ See `PROTOCOL.md` v5.
 8. C7.4: run the restore drill (blocking for closure).
 9. Merge the Path C stack in order.
 
+- Current blocker (C7.4): owner must run C7.2 rclone setup and C7.4 restore drill from `docs/device-checks/C7.md` / `docs/restore.md` and record integrity + matching counts in the C7 PR.
+
 Nothing else needs owner time.
 
 ## 10. Decisions

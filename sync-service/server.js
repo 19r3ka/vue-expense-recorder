@@ -14,9 +14,9 @@ function sendJson(res, status, body) {
   res.end(payload)
 }
 
-export function createSyncServer({ db, token, logger = console }) {
+export function createSyncServer({ db, token, geocode = null, logger = console }) {
   if (!token) throw new Error('sync auth token is required')
-  return http.createServer((req, res) => {
+  return http.createServer(async (req, res) => {
     const path = (req.url ?? '/').split('?')[0]
     res.on('finish', () => {
       if (logger && typeof logger.log === 'function') {
@@ -26,6 +26,39 @@ export function createSyncServer({ db, token, logger = console }) {
 
     if (req.method === 'GET' && path === '/healthz') {
       sendJson(res, 200, { status: 'ok', schema_version: 5 })
+      return
+    }
+
+    if (req.method === 'GET' && (path === '/geocode/search' || path === '/geocode/reverse')) {
+      if (!isAuthorized(req.headers.authorization, token)) {
+        sendJson(res, 401, { error: 'unauthorized' })
+        return
+      }
+      if (!geocode) {
+        sendJson(res, 503, { error: 'geocoding unavailable' })
+        return
+      }
+      const url = new URL(req.url ?? '/', 'http://localhost')
+      try {
+        if (path === '/geocode/search') {
+          const results = await geocode.search(url.searchParams.get('q') ?? '')
+          sendJson(res, 200, { results })
+        } else {
+          const lat = Number(url.searchParams.get('lat'))
+          const lng = Number(url.searchParams.get('lon') ?? url.searchParams.get('lng'))
+          const result = await geocode.reverse(lat, lng)
+          sendJson(res, 200, result)
+        }
+      } catch (error) {
+        const code = error && typeof error === 'object' ? error.code : undefined
+        if (code === 'INVALID_COORDS' || code === 'INVALID_QUERY') {
+          sendJson(res, 400, {
+            error: code === 'INVALID_COORDS' ? 'invalid coordinates' : 'invalid query'
+          })
+        } else {
+          sendJson(res, 502, { error: 'geocoding provider unavailable' })
+        }
+      }
       return
     }
 
