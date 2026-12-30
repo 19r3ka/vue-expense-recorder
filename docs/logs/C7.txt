@@ -1,0 +1,9 @@
+Gate B on feat/c7-backups:
+npm run type-check: exit 0
+npm run build: exit 0
+npx vitest run: exit 0 (79 files, 260 tests)
+
+Gate E:
+npm run type-check: exit 0
+npx vitest run: exit 0 (80 files, 262 tests)
+npm run build: exit 0 (75 precache entries)
