@@ -1,0 +1,12 @@
+Gate B on feat/c5-sync-client:
+npm run type-check: exit 0
+npx vitest run: exit 0 (71 files, 234 tests)
+npm run build: exit 0
+
+C5 targeted:
+conflicts.spec.ts, backoff.spec.ts, client.spec.ts, SyncStatus.spec.ts exit 0
+
+Gate E:
+npm run type-check: exit 0
+npx vitest run: exit 0 (75 files, 247 tests)
+npm run build: exit 0 (75 precache entries)
