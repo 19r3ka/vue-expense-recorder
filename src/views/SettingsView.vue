@@ -2,9 +2,35 @@
 import { ref } from 'vue'
 import { Settings } from 'lucide-vue-next'
 import { exportAll, importAll } from '@/utils/exportImport'
+import { db } from '@/db/dexie'
 
 const importText = ref('')
 const message = ref('')
+const syncToken = ref('')
+const syncTokenStatus = ref('')
+
+async function saveSyncToken() {
+  const token = syncToken.value.trim()
+  if (!token) {
+    syncTokenStatus.value = ''
+    return
+  }
+  const rows = await db.device.toArray()
+  const device = rows[0] ?? { id: crypto.randomUUID(), created_at: new Date().toISOString() }
+  await db.device.put({ ...device, sync_token: token })
+  syncToken.value = ''
+  syncTokenStatus.value = 'saved'
+}
+
+async function clearSyncToken() {
+  const rows = await db.device.toArray()
+  if (rows[0]) {
+    const { sync_token: _syncToken, ...rest } = rows[0]
+    await db.device.put(rest)
+  }
+  syncToken.value = ''
+  syncTokenStatus.value = 'cleared'
+}
 
 async function handleExport() {
   try {
@@ -48,5 +74,34 @@ async function handleImport() {
       Import
     </button>
     <p v-if="message">{{ message }}</p>
+
+    <div class="sync-token-section w-full max-w-sm space-y-2">
+      <label for="sync-token" class="block text-sm font-medium text-slate-300">Sync token</label>
+      <input
+        id="sync-token"
+        v-model="syncToken"
+        type="password"
+        aria-label="Sync token"
+        autocomplete="off"
+        class="w-full border p-2 text-black"
+      />
+      <div class="flex gap-2 justify-center">
+        <button
+          type="button"
+          class="px-4 py-2 rounded bg-indigo-600 text-white"
+          @click="saveSyncToken"
+        >
+          Save
+        </button>
+        <button
+          type="button"
+          class="px-4 py-2 rounded bg-slate-600 text-white"
+          @click="clearSyncToken"
+        >
+          Clear
+        </button>
+      </div>
+      <p v-if="syncTokenStatus" class="sync-token-status">{{ syncTokenStatus }}</p>
+    </div>
   </div>
 </template>
