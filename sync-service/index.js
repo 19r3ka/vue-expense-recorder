@@ -12,7 +12,7 @@ export function startSyncService(env = process.env) {
   const db = openSyncDatabase(dbPath)
   const token = readTokenFromFile(env.SYNC_TOKEN_FILE)
   const host = env.SYNC_BIND_HOST || '127.0.0.1'
-  const port = Number(env.SYNC_PORT || '8790')
+  const port = Number(env.SYNC_PORT || '8791')
   const server = createSyncServer({ db, token })
   server.listen(port, host, () => {
     console.log(`sync-service listening on ${host}:${port}`)
