@@ -34,7 +34,7 @@ const emit = defineEmits(['close', 'confirm'])
 
 const { zoom, getInitialCenter } = useLeafletMap()
 const { coords } = useGeolocation()
-const { search, suggestions, isLoading: isSearching, reverseGeocode } = useGeocoding()
+const { search, suggestions, isLoading: isSearching, setupMessage, reverseGeocode } = useGeocoding()
 
 const center = ref<[number, number]>([0, 0])
 const markerPosition = ref<[number, number] | null>(null)
@@ -246,6 +246,13 @@ function handleConfirm() {
                   <div v-if="isSearching" class="absolute right-3 top-1/2 -translate-y-1/2">
                     <Loader2 class="h-4 w-4 animate-spin text-slate-400" />
                   </div>
+
+                  <p
+                    v-if="setupMessage"
+                    class="geocode-setup-message absolute left-0 right-0 top-full z-50 mt-1 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-left text-sm text-amber-200 shadow-2xl"
+                  >
+                    {{ setupMessage }}
+                  </p>
 
                   <div
                     v-if="suggestions.length > 0"

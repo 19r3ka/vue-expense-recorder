@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   getInitialCenter: vi.fn(),
   coords: null as ReturnType<typeof ref> | null,
   suggestions: null as ReturnType<typeof ref> | null,
+  setupMessage: null as ReturnType<typeof ref> | null,
   search: vi.fn(),
   reverseGeocode: vi.fn()
 }))
@@ -59,10 +60,12 @@ vi.mock('@/composables/map/useLeafletMap', async () => {
 vi.mock('@/composables/map/useGeocoding', async () => {
   const { ref } = await import('vue')
   mocks.suggestions = ref([])
+  mocks.setupMessage = ref(null)
   return {
     useGeocoding: () => ({
       search: mocks.search,
       suggestions: mocks.suggestions,
+      setupMessage: mocks.setupMessage,
       isLoading: ref(false),
       reverseGeocode: mocks.reverseGeocode
     })
@@ -194,5 +197,14 @@ describe('LocationPickerModal', () => {
     await closeButton.trigger('click')
     expect(wrapper.emitted('close')).toHaveLength(1)
     expect(wrapper.emitted('confirm')).toBeUndefined()
+  })
+
+  it('shows geocoding not set up message from useGeocoding', async () => {
+    mocks.setupMessage!.value = 'Geocoding not set up'
+    const wrapper = mountModal()
+    await wrapper.setProps({ isOpen: true })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Geocoding not set up')
+    mocks.setupMessage!.value = null
   })
 })
