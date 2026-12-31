@@ -25,7 +25,7 @@ function findButton(wrapper: ReturnType<typeof mount>, label: string) {
 }
 
 describe('Settings sync token entry', () => {
-  const token = 'secret-phone-token-123'
+  const token = '0123456789abcdef'.repeat(4)
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -107,6 +107,40 @@ describe('Settings sync token entry', () => {
     await flushPromises()
 
     expect(mocks.put).not.toHaveBeenCalled()
+    expect(wrapper.text()).not.toContain('Saved')
+  })
+
+  it('rejects a 65-character token without writing or showing Saved', async () => {
+    const wrapper = mount(SettingsView)
+    await wrapper.find('input[type="password"]').setValue(`${token}a`)
+    await findButton(wrapper, 'Save').trigger('click')
+    await flushPromises()
+
+    expect(mocks.put).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Token must be 64 hex characters')
+    expect(wrapper.text()).not.toContain('Saved')
+  })
+
+  it('strips embedded whitespace and zero-width chars before saving', async () => {
+    const noisy = `${token.slice(0, 16)} \u200B\uFEFF ${token.slice(16)}`
+    const wrapper = mount(SettingsView)
+    await wrapper.find('input[type="password"]').setValue(noisy)
+    await findButton(wrapper, 'Save').trigger('click')
+    await flushPromises()
+
+    expect(mocks.rows[0].sync_token).toBe(token)
+    expect(wrapper.text()).toContain('Saved')
+    expect(wrapper.text()).not.toContain(noisy)
+  })
+
+  it('rejects non-hex 64-character input without writing', async () => {
+    const wrapper = mount(SettingsView)
+    await wrapper.find('input[type="password"]').setValue('A'.repeat(64))
+    await findButton(wrapper, 'Save').trigger('click')
+    await flushPromises()
+
+    expect(mocks.put).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Token must be 64 hex characters')
     expect(wrapper.text()).not.toContain('Saved')
   })
 })

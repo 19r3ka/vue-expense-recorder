@@ -10,13 +10,8 @@ const syncToken = ref('')
 const syncTokenStatus = ref('')
 
 async function saveSyncToken() {
-  const token = syncToken.value.trim()
-  if (!token) {
-    syncTokenStatus.value = 'Token is required'
-    return
-  }
   try {
-    await saveDeviceSyncToken(token)
+    await saveDeviceSyncToken(syncToken.value)
     syncToken.value = ''
     syncTokenStatus.value = 'Saved'
   } catch (error) {
@@ -85,7 +80,7 @@ async function handleImport() {
         type="password"
         aria-label="Sync token"
         autocomplete="off"
-        class="w-full border p-2 text-black"
+        class="w-full border p-2 bg-white text-slate-900"
       />
       <div class="flex gap-2 justify-center">
         <button
