@@ -4,6 +4,7 @@ import { db } from '@/db/dexie'
 
 const DEFAULT_API_BASE = 'https://pidev.tail321bb0.ts.net'
 const REQUEST_TIMEOUT_MS = 8000
+const SETUP_MESSAGE = 'Geocoding not set up'
 
 interface GeocodeItem {
   latitude?: number
@@ -16,8 +17,12 @@ interface GeocodeItem {
 
 async function getToken(): Promise<string | null> {
   try {
-    const row = (await db.device.toArray())[0]
-    return row?.sync_token ?? null
+    const rows = await db.device.toArray()
+    const row = rows.find(
+      (candidate) =>
+        typeof candidate.sync_token === 'string' && candidate.sync_token.trim().length > 0
+    )
+    return row?.sync_token?.trim() ?? null
   } catch {
     return null
   }
@@ -36,21 +41,25 @@ async function fetchWithTimeout(url: string, options: RequestInit): Promise<Resp
 export function useGeocoding() {
   const suggestions = ref<GeoLocation[]>([])
   const isLoading = ref(false)
+  const setupMessage = ref<string | null>(null)
   const searchCache = new Map<string, GeoLocation[]>()
   const reverseCache = new Map<string, string>()
 
   const apiBase = (import.meta.env.VITE_API_BASE || DEFAULT_API_BASE).replace(/\/$/, '')
-
-  async function authHeaders(): Promise<Record<string, string>> {
-    const token = await getToken()
-    return token ? { authorization: `Bearer ${token}` } : {}
-  }
 
   const search = async (query: string): Promise<GeoLocation[]> => {
     if (!query || query.length < 3) {
       suggestions.value = []
       return []
     }
+    const token = await getToken()
+    if (!token) {
+      suggestions.value = []
+      setupMessage.value = SETUP_MESSAGE
+      return []
+    }
+    setupMessage.value = null
+
     const key = query.trim().toLowerCase()
     const cached = searchCache.get(key)
     if (cached) {
@@ -64,13 +73,16 @@ export function useGeocoding() {
 
     isLoading.value = true
     try {
-      const tokenHeaders = await authHeaders()
       const response = await fetchWithTimeout(
         `${apiBase}/geocode/search?q=${encodeURIComponent(query)}`,
         {
-          headers: { 'User-Agent': 'VueExpenseRecorder/1.0', ...tokenHeaders }
+          headers: {
+            'User-Agent': 'VueExpenseRecorder/1.0',
+            authorization: `Bearer ${token}`
+          }
         }
       )
+      if (response.status === 401) setupMessage.value = SETUP_MESSAGE
       if (!response.ok) throw new Error(`geocode proxy HTTP ${response.status}`)
       const data = (await response.json()) as { results?: GeocodeItem[] } | GeocodeItem[]
       const list = Array.isArray(data) ? data : data.results ?? []
@@ -94,15 +106,26 @@ export function useGeocoding() {
   }
 
   const reverseGeocode = async (lat: number, lon: number): Promise<string> => {
+    const token = await getToken()
+    if (!token) {
+      setupMessage.value = SETUP_MESSAGE
+      return ''
+    }
+    setupMessage.value = null
+
     const key = `${lat},${lon}`
     const cached = reverseCache.get(key)
     if (cached !== undefined) return cached
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return ''
+
     try {
-      const tokenHeaders = await authHeaders()
       const response = await fetchWithTimeout(`${apiBase}/geocode/reverse?lat=${lat}&lon=${lon}`, {
-        headers: { 'User-Agent': 'VueExpenseRecorder/1.0', ...tokenHeaders }
+        headers: {
+          'User-Agent': 'VueExpenseRecorder/1.0',
+          authorization: `Bearer ${token}`
+        }
       })
+      if (response.status === 401) setupMessage.value = SETUP_MESSAGE
       if (!response.ok) throw new Error(`geocode proxy HTTP ${response.status}`)
       const data = (await response.json()) as { label?: string; display_name?: string }
       const label = data.label ?? data.display_name ?? ''
@@ -117,6 +140,7 @@ export function useGeocoding() {
   return {
     suggestions,
     isLoading,
+    setupMessage,
     search,
     reverseGeocode
   }

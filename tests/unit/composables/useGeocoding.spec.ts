@@ -52,6 +52,15 @@ describe('C6.2 useGeocoding proxy client', () => {
     consoleSpy.mockRestore()
   })
 
+  it('does not send a request with no token and shows setup message', async () => {
+    mocks.toArray.mockResolvedValueOnce([])
+    const geocoding = useGeocoding()
+    expect(await geocoding.search('Lome')).toEqual([])
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(geocoding.setupMessage.value).toBe('Geocoding not set up')
+    expect(geocoding.suggestions.value).toEqual([])
+  })
+
   it('returns empty without network when offline', async () => {
     Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
     const geocoding = useGeocoding()
