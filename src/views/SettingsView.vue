@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { Settings } from 'lucide-vue-next'
 import { exportAll, importAll } from '@/utils/exportImport'
-import { db } from '@/db/dexie'
+import { clearDeviceSyncToken, saveDeviceSyncToken } from '@/utils/syncToken'
 
 const importText = ref('')
 const message = ref('')
@@ -12,24 +12,26 @@ const syncTokenStatus = ref('')
 async function saveSyncToken() {
   const token = syncToken.value.trim()
   if (!token) {
-    syncTokenStatus.value = ''
+    syncTokenStatus.value = 'Token is required'
     return
   }
-  const rows = await db.device.toArray()
-  const device = rows[0] ?? { id: crypto.randomUUID(), created_at: new Date().toISOString() }
-  await db.device.put({ ...device, sync_token: token })
-  syncToken.value = ''
-  syncTokenStatus.value = 'saved'
+  try {
+    await saveDeviceSyncToken(token)
+    syncToken.value = ''
+    syncTokenStatus.value = 'Saved'
+  } catch (error) {
+    syncTokenStatus.value = error instanceof Error ? error.message : 'Failed to save token'
+  }
 }
 
 async function clearSyncToken() {
-  const rows = await db.device.toArray()
-  if (rows[0]) {
-    const { sync_token: _syncToken, ...rest } = rows[0]
-    await db.device.put(rest)
+  try {
+    await clearDeviceSyncToken()
+    syncToken.value = ''
+    syncTokenStatus.value = 'Cleared'
+  } catch (error) {
+    syncTokenStatus.value = error instanceof Error ? error.message : 'Failed to clear token'
   }
-  syncToken.value = ''
-  syncTokenStatus.value = 'cleared'
 }
 
 async function handleExport() {

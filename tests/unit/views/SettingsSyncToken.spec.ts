@@ -3,11 +3,8 @@ import { mount, flushPromises } from '@vue/test-utils'
 
 const mocks = vi.hoisted(() => ({
   rows: [] as Array<{ id: string; created_at: string; sync_token?: string }>,
-  put: vi.fn(async (row: { id: string; created_at: string; sync_token?: string }) => {
-    const index = mocks.rows.findIndex((r) => r.id === row.id)
-    if (index === -1) mocks.rows.push(row)
-    else mocks.rows[index] = row
-  })
+  put: vi.fn(),
+  add: vi.fn()
 }))
 
 vi.mock('@/utils/exportImport', () => ({ exportAll: vi.fn(), importAll: vi.fn() }))
@@ -15,7 +12,8 @@ vi.mock('@/db/dexie', () => ({
   db: {
     device: {
       toArray: vi.fn(async () => [...mocks.rows]),
-      put: mocks.put
+      put: mocks.put,
+      add: mocks.add
     }
   }
 }))
@@ -32,6 +30,16 @@ describe('Settings sync token entry', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.rows = [{ id: 'device-1', created_at: '2026-12-29T00:00:00.000Z' }]
+    mocks.add.mockImplementation(async (row: { id: string; created_at: string }) => {
+      mocks.rows.push(row)
+    })
+    mocks.put.mockImplementation(
+      async (row: { id: string; created_at: string; sync_token?: string }) => {
+        const index = mocks.rows.findIndex((r) => r.id === row.id)
+        if (index === -1) mocks.rows.push(row)
+        else mocks.rows[index] = row
+      }
+    )
   })
 
   it('saves token into the existing device record and never renders it', async () => {
@@ -46,9 +54,36 @@ describe('Settings sync token entry', () => {
       sync_token: token
     })
     expect(mocks.rows[0].sync_token).toBe(token)
-    expect(wrapper.text()).toContain('saved')
+    expect(wrapper.text()).toContain('Saved')
     expect(wrapper.text()).not.toContain(token)
     expect(wrapper.html()).not.toContain(token)
+  })
+
+  it('creates the device row with sync_token in a fresh database', async () => {
+    mocks.rows = []
+    const wrapper = mount(SettingsView)
+    await wrapper.find('input[type="password"]').setValue(token)
+    await findButton(wrapper, 'Save').trigger('click')
+    await flushPromises()
+
+    expect(mocks.rows).toHaveLength(1)
+    expect(mocks.rows[0].id).toBeTruthy()
+    expect(mocks.rows[0].created_at).toBeTruthy()
+    expect(mocks.rows[0].sync_token).toBe(token)
+    expect(wrapper.text()).toContain('Saved')
+    expect(wrapper.text()).not.toContain(token)
+  })
+
+  it('shows the error message and not Saved when the write fails', async () => {
+    mocks.put.mockRejectedValueOnce(new Error('database write failed'))
+    const wrapper = mount(SettingsView)
+    await wrapper.find('input[type="password"]').setValue(token)
+    await findButton(wrapper, 'Save').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('database write failed')
+    expect(wrapper.text()).not.toContain('Saved')
+    expect(wrapper.text()).not.toContain(token)
   })
 
   it('clears token from the device record', async () => {
@@ -61,7 +96,7 @@ describe('Settings sync token entry', () => {
       id: 'device-1',
       created_at: '2026-12-29T00:00:00.000Z'
     })
-    expect(wrapper.text()).toContain('cleared')
+    expect(wrapper.text()).toContain('Cleared')
     expect(wrapper.text()).not.toContain(token)
   })
 
@@ -72,6 +107,6 @@ describe('Settings sync token entry', () => {
     await flushPromises()
 
     expect(mocks.put).not.toHaveBeenCalled()
-    expect(wrapper.text()).not.toContain('saved')
+    expect(wrapper.text()).not.toContain('Saved')
   })
 })
