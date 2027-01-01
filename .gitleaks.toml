@@ -4,5 +4,6 @@ title = "vue-expense-recorder gitleaks config"
 useDefault = true
 
 [allowlist]
-description = "Vendored Tesseract WASM bundles (base64 binary data, not credentials)"
+description = "Vendored Tesseract WASM bundles and documented non-secret test/example placeholders"
 paths = ['''public/tesseract/.*\.js$''']
+regexes = ['''wrong-token''', '''0123456789abcdef''']
