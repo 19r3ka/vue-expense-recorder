@@ -8,6 +8,8 @@ import 'leaflet.markercluster/dist/MarkerCluster.Default.css'
 import i18n from './plugins/i18n'
 import pinia from './plugins/pinia'
 import router from './router'
+import { db } from './db/dexie'
+import { startSync } from './sync/scheduler'
 import { installDevClientLog } from './utils/devClientLog'
 import { maybeSeedFromDevUrl } from './utils/devSeed'
 
@@ -23,6 +25,19 @@ app.use(pinia)
 app.use(router)
 app.use(i18n)
 app.mount('#app')
+
+const syncApiBase = (import.meta.env.VITE_API_BASE || 'https://pidev.tail321bb0.ts.net').replace(
+  /\/$/,
+  ''
+)
+
+db.open()
+  .then(() => {
+    startSync({ apiBase: syncApiBase })
+  })
+  .catch((error) => {
+    console.error('database open failed', error)
+  })
 
 if (import.meta.env.DEV) {
   void maybeSeedFromDevUrl()
